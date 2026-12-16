@@ -288,8 +288,8 @@ function Flow({ me, say, onStartOver }: { me: Player; say: Say; onStartOver(): v
   const [replay, setReplay] = useState(false);
   const [draft, setDraft] = useState<Response>(() => {
     const saved = state.responses[me];
-    // A guest has no row of their own: on a released sample they arrive already past the setup steps, as the members do.
-    return saved ? structuredClone(saved) : seed && isGuest(me) ? { ...blank(me), days: seed.days, pace: seed.pace, submitted: true } : blank(me);
+    // A guest has no row of their own, so they start at the first step and play the whole journey before the sample trip's reveal.
+    return saved ? structuredClone(saved) : blank(me);
   });
   const ref = useRef(draft);
   const [step, setStep] = useState<Step>(() => (draft.days === null ? 'days' : draft.pace === null ? 'pace' : draft.submitted ? 'tabs' : 'rate'));
