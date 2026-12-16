@@ -22,7 +22,7 @@ export default function GuestKnockouts({ onDone }: { onDone(): void }) {
           <div className="sub">The crew went with your votes. Next up: the trip.</div>
         </section>
       )}
-      {group ? <Knockouts group={group} /> : <div className="body"><div className="sub">Working out the knockouts...</div></div>}
+      {group ? <Knockouts group={group} noWait /> : <div className="body"><div className="sub">Working out the knockouts...</div></div>}
       <div className="foot sticky"><button type="button" className="cta" onClick={onDone}>See the plan</button></div>
     </>
   );
