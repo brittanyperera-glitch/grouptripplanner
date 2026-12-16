@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import catalogue from '../data/catalogue.json';
 import legs from '../data/legs.json';
 import { groupResult } from '../lib/group';
 import { emptyRanking, type AppState, type Item, type Leg, type Person, type Response } from '../types';
+import * as plan from './usePlan';
 import { useGroupResult } from './usePlan';
 
 const items = catalogue.items as Item[];
@@ -30,7 +31,7 @@ class FakeWorker {
 }
 
 const original = (globalThis as { Worker?: unknown }).Worker;
-afterEach(() => { (globalThis as { Worker?: unknown }).Worker = original; FakeWorker.all = []; });
+afterEach(() => { (plan as { resetPlanWorker?: () => void }).resetPlanWorker?.(); vi.useRealTimers(); (globalThis as { Worker?: unknown }).Worker = original; FakeWorker.all = []; });
 
 describe('useGroupResult', () => {
   it('without Worker returns the same result as groupResult', () => {
@@ -59,5 +60,36 @@ describe('useGroupResult', () => {
     act(() => w.reply(2, rb));
     expect(result.current.data).toBe(ra);
     expect(result.current.loading).toBe(false);
+  });
+  // One worker for the whole app (2026-12-16): each screen used to start its own, and each re-downloaded the script,
+  // so on a slow link the guest knockouts waited behind the trip photos for a worker that never loaded.
+  it('screens share one worker, and unmounting one leaves it running for the other', () => {
+    (globalThis as { Worker?: unknown }).Worker = FakeWorker;
+    const a = state(['sigiriya']), b = state(['galle']);
+    const one = renderHook(() => useGroupResult(a, items, L, null));
+    const two = renderHook(() => useGroupResult(b, items, L, null));
+    expect(FakeWorker.all).toHaveLength(1);
+    const w = FakeWorker.all[0];
+    one.unmount();
+    const rb = groupResult(b, items, L);
+    act(() => w.reply(w.sent[1].id, rb));
+    expect(two.result.current).toEqual({ data: rb, loading: false });
+  });
+
+  it('computes on the main thread when the worker has not answered in time, and ignores its late reply', () => {
+    vi.useFakeTimers();
+    (globalThis as { Worker?: unknown }).Worker = FakeWorker;
+    const a = state(['sigiriya']);
+    const { result } = renderHook(() => useGroupResult(a, items, L, null));
+    expect(result.current).toEqual({ data: null, loading: true });
+    act(() => { vi.advanceTimersByTime(1499); });
+    expect(result.current.loading).toBe(true);
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.data).toEqual(groupResult(a, items, L));
+    const shown = result.current.data;
+    const w = FakeWorker.all[0];
+    act(() => w.reply(w.sent[0].id, groupResult(state(['galle']), items, L)));
+    expect(result.current.data).toBe(shown);
   });
 });

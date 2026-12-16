@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import genresJson from '../data/genres.json';
 import { groupResult, personPlan } from '../lib/group';
 import type { Release } from '../lib/release';
@@ -13,32 +13,46 @@ export type PlanRequest =
 
 interface Out<T> { data: T | null; loading: boolean }
 
+/** How long a screen waits for the worker before computing on the main thread instead (one group result takes tens of ms). */
+export const FALLBACK_MS = 1500;
+
+// One worker for the whole app. Each screen used to start its own, and each fetched the script again: on a slow link
+// that fetch queued behind the trip photos and the screen waited for a worker that never loaded (2026-12-16).
+let shared: Worker | null = null;
+let nextId = 0;
+const waiting = new Map<number, (result: unknown) => void>();
+function planWorker(): Worker {
+  if (!shared) {
+    shared = new Worker(new URL('./plan.worker.ts', import.meta.url), { type: 'module' });
+    shared.onmessage = (e: MessageEvent<{ id: number; result: unknown }>) => {
+      const answer = waiting.get(e.data.id);
+      waiting.delete(e.data.id);
+      answer?.(e.data.result);
+    };
+  }
+  return shared;
+}
+/** Tests only: drop the shared worker so the next test starts a fresh one with ids from 1. */
+export function resetPlanWorker() { shared?.terminate(); shared = null; nextId = 0; waiting.clear(); }
+
 // payload null means "nothing to compute". Without a Worker (jsdom) it computes synchronously.
 function useCompute<T, P>(kind: PlanRequest['kind'], payload: P | null, sync: (p: P) => T): Out<T> {
   const key = useMemo(() => JSON.stringify(payload), [payload]);
   const hasWorker = typeof Worker !== 'undefined';
   const syncData = useMemo(() => (hasWorker || payload === null ? null : sync(payload)), [key, hasWorker]); // eslint-disable-line react-hooks/exhaustive-deps
-  const worker = useRef<Worker | null>(null);
-  const seq = useRef(0);
-  const sentKey = useRef('');
   const [done, setDone] = useState<{ key: string; data: T } | null>(null);
 
   useEffect(() => {
     if (!hasWorker || payload === null) return;
-    if (!worker.current) {
-      const w = new Worker(new URL('./plan.worker.ts', import.meta.url), { type: 'module' });
-      w.onmessage = (e: MessageEvent<{ id: number; result: T }>) => {
-        if (e.data.id !== seq.current) return;
-        setDone({ key: sentKey.current, data: e.data.result });
-      };
-      worker.current = w;
-    }
-    const id = ++seq.current;
-    sentKey.current = key;
-    worker.current.postMessage({ id, kind, payload });
+    const id = ++nextId;
+    let settled = false;
+    // Whichever answers first wins: the worker, or the main thread once FALLBACK_MS has passed. A later or superseded answer is dropped.
+    const finish = (data: T) => { if (settled) return; settled = true; waiting.delete(id); setDone({ key, data }); };
+    waiting.set(id, r => finish(r as T));
+    planWorker().postMessage({ id, kind, payload });
+    const late = setTimeout(() => finish(sync(payload)), FALLBACK_MS);
+    return () => { settled = true; clearTimeout(late); waiting.delete(id); };
   }, [key, hasWorker]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => () => { worker.current?.terminate(); worker.current = null; }, []);
 
   if (payload === null) return { data: null, loading: false };
   if (!hasWorker) return { data: syncData, loading: false };
