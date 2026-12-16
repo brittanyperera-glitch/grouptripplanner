@@ -3,7 +3,7 @@ import Avatar from './components/Avatar';
 import { AdminNav } from './components/AdminNav';
 import { GuideNav } from './components/GuideNav';
 import { MUTE_KEY, unlock } from './components/sound';
-import { IconBook, IconGroup, IconList, IconPin, IconRoute, IconSpark } from './components/Icons';
+import { IconBook, IconGrid, IconGroup, IconList, IconPin, IconRoute, IconSpark } from './components/Icons';
 import { cssEnter, lastNav, navigate } from './components/motion';
 import QuipBurst from './components/QuipBurst';
 import type { QuipKind } from './components/QuipBurst';
@@ -88,7 +88,7 @@ const readSeen = (): string | null => { try { return localStorage.getItem(AWARDS
 // The released route plays once per device; a new release (different places or days) plays again.
 const REVEAL_SEEN_KEY = 'tp:reveal-seen';
 const readRevealSeen = (): string | null => { try { return localStorage.getItem(REVEAL_SEEN_KEY); } catch { return null; } };
-const TAB_ICON: Record<Tab, (p: { size?: number }) => JSX.Element> = { 'My trip': IconRoute, 'Picks': IconList, 'Group': IconGroup, 'Stays': IconPin, 'Suggest': IconSpark, 'Guide': IconBook, 'Profile': IconGroup, 'Route': IconRoute, 'To do': IconList, 'Me': IconGroup };
+const TAB_ICON: Record<Tab, (p: { size?: number }) => JSX.Element> = { 'My trip': IconRoute, 'Picks': IconList, 'Group': IconGroup, 'Stays': IconPin, 'Suggest': IconSpark, 'Guide': IconBook, 'Profile': IconGroup, 'Route': IconRoute, 'To do': IconList, 'Bingo': IconGrid, 'Me': IconGroup };
 type Say = (t?: string, kind?: QuipKind) => void;
 
 type TripView = 'mine' | 'group';
@@ -564,7 +564,8 @@ function Flow({ me, say, onStartOver }: { me: Player; say: Say; onStartOver(): v
   } else if (released) {
     const wait = <div className="body"><div className="sub">Working out the plan...</div></div>;
     const panel = tab === 'Guide' ? <Guide />
-      : tab === 'Me' ? <MeTab me={me} players={copy.players} onOpen={openTask} onQuiz={() => showOverlay('quiz')} onBingo={() => showOverlay('bingo')} onAwards={awardList.length > 0 ? () => showOverlay('awards') : undefined} onNotYou={() => navigate('back', clearMe)} onLogout={finishSandbox ?? logout ?? undefined} logoutLabel={finishSandbox ? GUEST_EXIT : undefined} />
+      : tab === 'Bingo' ? <Bingo />
+      : tab === 'Me' ? <MeTab me={me} players={copy.players} onOpen={openTask} onQuiz={() => showOverlay('quiz')} onBingo={() => pickTab('Bingo')} onAwards={awardList.length > 0 ? () => showOverlay('awards') : undefined} onNotYou={() => navigate('back', clearMe)} onLogout={finishSandbox ?? logout ?? undefined} logoutLabel={finishSandbox ? GUEST_EXIT : undefined} />
       : !group ? wait
       : tab === 'To do' ? <TodoTab group={group} tasks={tasks} onOpen={openTask} />
       : <RouteTab group={group} next={nextTask(tasks)} onOpen={openTask} reveal={group.locked ? showReplay : undefined} />;

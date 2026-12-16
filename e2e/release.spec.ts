@@ -338,7 +338,7 @@ test('the tab bar is Route, To do, Guide, Me at 320 wide with every label whole'
   await openApp(page);
   await page.setViewportSize({ width: 320, height: 700 });
   await expect(page.getByRole('tab')).toHaveCount(4);
-  for (const name of ['Route', 'To do', 'Guide', 'Me']) await expect(page.getByRole('tab', { name, exact: true })).toBeVisible();
+  for (const name of ['Route', 'To do', 'Guide', 'Bingo', 'Me']) await expect(page.getByRole('tab', { name, exact: true })).toBeVisible();
   const m = await page.evaluate(() => {
     const bar = document.querySelector('.tabs')!.getBoundingClientRect();
     const tabs = [...document.querySelectorAll('.tabs [role=tab]')];
