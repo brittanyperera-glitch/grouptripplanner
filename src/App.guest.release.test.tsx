@@ -28,9 +28,30 @@ async function playToReveal(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Done, submit' }));
 }
 
+// Brittany 16 Dec 2026: the group knockouts come between submitting and the reveal, and a guest never waits on anyone.
+async function voteEveryKnockout(user: ReturnType<typeof userEvent.setup>): Promise<number> {
+  expect(await screen.findByText('Group knockouts')).toBeInTheDocument();
+  let votes = 0;
+  for (let g = 0; g < 30; g++) {
+    const open = screen.queryAllByRole('button', { name: /^Vote for / }).filter(b => b.getAttribute('aria-pressed') !== 'true');
+    const save = screen.queryAllByRole('button', { name: 'Save my picks' });
+    if (!open.length && !save.length) break;
+    await user.click(open[0] ?? save[0]);
+    votes++;
+    expect(screen.queryByText(/Waiting on votes/)).toBeNull();
+  }
+  return votes;
+}
+
+async function playKnockouts(user: ReturnType<typeof userEvent.setup>) {
+  await voteEveryKnockout(user);
+  await user.click(screen.getByRole('button', { name: 'See the plan' }));
+}
+
 async function guestOnRoute(user: ReturnType<typeof userEvent.setup>) {
   await pickAunty(user);
   await playToReveal(user);
+  await playKnockouts(user);
   await user.click(await screen.findByRole('button', { name: 'Close' }));
 }
 
@@ -43,10 +64,35 @@ describe('a guest on the sample trip', () => {
     expect(screen.queryByRole('tablist')).toBeNull();
   });
 
-  it('after days, pace and rating, plays the route reveal once, then lands on Route with the four tabs and no header Menu', async () => {
+  it('after submitting, plays the example crew knockouts: each vote settles at once, none waits, and See the plan is always there', async () => {
     const user = userEvent.setup();
     await pickAunty(user);
     await playToReveal(user);
+    expect(screen.queryByText('Mission unlocked')).toBeNull();
+    expect(screen.getByRole('button', { name: 'See the plan' })).toBeInTheDocument();
+    const votes = await voteEveryKnockout(user);
+    expect(votes).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('button', { name: /^Vote for / }).filter(b => b.getAttribute('aria-pressed') !== 'true')).toHaveLength(0);
+    expect(screen.queryAllByRole('button', { name: 'Save my picks' })).toHaveLength(0);
+    expect(await screen.findByText('All decided.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Decided \d+/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'See the plan' }));
+    expect(await screen.findByText('Mission unlocked')).toBeInTheDocument();
+  });
+
+  it('See the plan skips the knockouts without voting', async () => {
+    const user = userEvent.setup();
+    await pickAunty(user);
+    await playToReveal(user);
+    await user.click(await screen.findByRole('button', { name: 'See the plan' }));
+    expect(await screen.findByText('Mission unlocked')).toBeInTheDocument();
+  });
+
+  it('after days, pace, rating and knockouts, plays the route reveal once, then lands on Route with the four tabs and no header Menu', async () => {
+    const user = userEvent.setup();
+    await pickAunty(user);
+    await playToReveal(user);
+    await playKnockouts(user);
     expect(await screen.findByText('Mission unlocked')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Close' }));

@@ -18,7 +18,8 @@ import './Knockouts.css';
 const SHOWN_NAMES = 2;
 const WHY_WORDS = 25;
 
-export default function Knockouts({ group }: { group: GroupResult }) {
+/** noWait: the guest demo never waits on anyone (Brittany 2026-12-16), so the "Votes are in, waiting" state is never shown there. */
+export default function Knockouts({ group, noWait = false }: { group: GroupResult; noWait?: boolean }) {
   const { state, me, store, items } = useApp();
   const byId = Object.fromEntries(items.map(i => [i.id, i])) as Record<string, Item | undefined>;
   const nameOf = (id: string) => byId[id]?.name ?? id;
@@ -140,7 +141,7 @@ export default function Knockouts({ group }: { group: GroupResult }) {
     ? Math.max(...k.a.map(id => { const t = k.genre!.tally[id]; return short(Math.max(t?.keep.length ?? 0, t?.drop.length ?? 0)); }))
     : short(Math.max(k.votes.a.length, k.votes.b.length)));
   const heardAs = (m: Knockout): 'a' | 'b' | undefined => !me ? undefined : (m.votes.a as Player[]).includes(me) ? 'a' : (m.votes.b as Player[]).includes(me) ? 'b' : choiceOf(m.forkId);
-  const waiting = group.knockouts.length > 0 && entries.every(e => e.kind === 'group' ? answeredWith(e.members, heardAs) : mine(e.k))
+  const waiting = !noWait && group.knockouts.length > 0 && entries.every(e => e.kind === 'group' ? answeredWith(e.members, heardAs) : mine(e.k))
     ? Math.min(...group.knockouts.map(need))
     : null;
 
