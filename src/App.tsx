@@ -62,6 +62,7 @@ import type { HowToCopy } from './screens/HowTo';
 import copyData from './content/copy.json';
 import genresJson from './data/genres.json';
 import GuestRoot from './guest/GuestRoot';
+import GuestKnockouts from './guest/GuestKnockouts';
 import Landing from './screens/Landing';
 import Stays from './screens/Stays';
 import TodoTab from './screens/TodoTab';
@@ -76,7 +77,7 @@ import { useGroupResult, usePersonPlan } from './workers/usePlan';
 import { AREAS, emptyRanking, GUESTS, isGuest, PEOPLE } from './types';
 import type { Area, Genre, GroupResult, Item, Pace as PaceT, Person, Player, Ranking, Response, Store, Tier } from './types';
 
-type Step = 'days' | 'pace' | 'howto' | 'rate' | 'tabs';
+type Step = 'days' | 'pace' | 'howto' | 'rate' | 'knockouts' | 'tabs';
 const howtoCopy = () => (copyData as unknown as { howto?: HowToCopy }).howto;
 type Tab = 'My trip' | 'Picks' | 'Group' | 'Stays' | 'Suggest' | 'Guide' | 'Profile' | ReleasedTab;
 // Guests' and the voting build's tabs. The tab bar only renders once I have submitted, so Guide is never offered before that.
@@ -526,7 +527,8 @@ function Flow({ me, say, onStartOver }: { me: Player; say: Say; onStartOver(): v
 
   const submit = () => {
     save({ submitted: true });
-    navigate('fwd', () => setStep('tabs'));
+    // A guest on the sample trip plays the group knockouts next, then the reveal (Brittany 2026-12-16).
+    navigate('fwd', () => setStep(released && isGuest(me) ? 'knockouts' : 'tabs'));
   };
 
   // The doors the screens under a tab use. Friends' doors open sub-screens; the voting build keeps today's.
@@ -557,6 +559,8 @@ function Flow({ me, say, onStartOver }: { me: Player; say: Say; onStartOver(): v
   } else if (shown === 'rate') {
     content = <Rerank ranking={draft.ranking} byId={byId} onChange={onReorder} onSubmit={submit}
       title="Your picks" kicker="All rated" sub="Drag a row to rank it inside its tier, or into another tier to change it. Then submit." cta="Done, submit" />;
+  } else if (shown === 'knockouts') {
+    content = <GuestKnockouts onDone={() => navigate('fwd', () => setStep('tabs'))} />;
   } else if (released) {
     const wait = <div className="body"><div className="sub">Working out the plan...</div></div>;
     const panel = tab === 'Guide' ? <Guide />

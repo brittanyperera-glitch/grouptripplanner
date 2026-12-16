@@ -37,6 +37,16 @@ async function playToReveal(page: Page) {
     await page.getByRole('button', { name: 'Meh', exact: true }).click({ timeout: 2000 }).catch(() => {});
   }
   await submit.click();
+  // Brittany 16 Dec 2026: the group knockouts come next; every vote settles at once and nothing waits on anyone.
+  await expect(page.getByText('Group knockouts')).toBeVisible();
+  const open = page.getByRole('button', { name: /^Vote for /, pressed: false });
+  const save = page.getByRole('button', { name: 'Save my picks' });
+  for (let g = 0; g < 30 && (await open.count()) + (await save.count()) > 0; g++) {
+    await ((await open.count()) ? open : save).first().click();
+    await expect(page.getByText(/Waiting on votes/)).toHaveCount(0);
+  }
+  await expect(page.getByText('All decided.')).toBeVisible();
+  await page.getByRole('button', { name: 'See the plan' }).click();
 }
 
 async function toRoute(page: Page) {
