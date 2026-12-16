@@ -116,7 +116,8 @@ function TitleSheet({ title, onSave, onClose }: { title: string; onSave(t: strin
 type View = { kind: 'list' } | { kind: 'card'; id: string };
 type SheetState = { kind: 'square'; i: number } | { kind: 'title' } | null;
 
-export default function Bingo({ onBack }: { onBack(): void }) {
+/** onBack is left out on the Bingo tab: the list is the tab itself, so it has no back button. */
+export default function Bingo({ onBack }: { onBack?: () => void }) {
   const { me, state, store } = useApp();
   const [view, setView] = useState<View>({ kind: 'list' });
   const [sheet, setSheet] = useState<SheetState>(null);
@@ -138,7 +139,7 @@ export default function Bingo({ onBack }: { onBack(): void }) {
     open(card);
   };
 
-  const header = (onLeft: () => void) => (
+  const header = (onLeft?: () => void) => onLeft && (
     <div className="bg-top">
       <button type="button" className="bg-back" aria-label={COPY.back} onClick={onLeft}><IconLeft size={20} /></button>
     </div>

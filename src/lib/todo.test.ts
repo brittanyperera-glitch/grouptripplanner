@@ -137,7 +137,8 @@ describe('tasksFor: scout, flights, ideas, fun', () => {
   it('bingo and awards come last, are not owed and are not counted', () => {
     const t = tasksFor('Antek', input(decided(), [], ['Antek']), { bingoMade: false, awardsUnseen: true, ideasPending: 0 });
     expect(t.map(x => [x.label, x.owed])).toEqual([['Add your flights', true], ['Make your travel bingo card', false], ['See the group awards', false]]);
-    expect(t.slice(1).map(x => x.open)).toEqual([{ overlay: 'bingo' }, { overlay: 'awards' }]);
+    // Changed deliberately (Brittany 2026-12-16): the bingo to-do opens the Bingo tab.
+    expect(t.slice(1).map(x => x.open)).toEqual([{ tab: 'Bingo' }, { overlay: 'awards' }]);
     expect(owedCount(t)).toBe(1);
     expect(nextTask(t)?.label).toBe('Add your flights');
   });

@@ -88,7 +88,7 @@ describe('a guest on the sample trip', () => {
     expect(await screen.findByText('Mission unlocked')).toBeInTheDocument();
   });
 
-  it('after days, pace, rating and knockouts, plays the route reveal once, then lands on Route with the four tabs and no header Menu', async () => {
+  it('after days, pace, rating and knockouts, plays the route reveal once, then lands on Route with the five tabs and no header Menu', async () => {
     const user = userEvent.setup();
     await pickAunty(user);
     await playToReveal(user);
@@ -97,9 +97,22 @@ describe('a guest on the sample trip', () => {
     expect(screen.queryByRole('tablist')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(await screen.findByRole('tab', { name: 'Route' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getAllByRole('tab').map(t => t.textContent?.replace(/\d+$/, ''))).toEqual(['Route', 'To do', 'Guide', 'Me']);
+    expect(screen.getAllByRole('tab').map(t => t.textContent?.replace(/\d+$/, ''))).toEqual(['Route', 'To do', 'Guide', 'Bingo', 'Me']);
     expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
     expect(localStorage.getItem('tp:reveal-seen')).toContain('9:');
+  });
+
+  it('Bingo is its own tab: the list opens with no back button, and Travel Bingo on Me lands on that tab', async () => {
+    const user = userEvent.setup();
+    await guestOnRoute(user);
+    await user.click(await screen.findByRole('tab', { name: 'Bingo' }));
+    expect(screen.getByRole('tab', { name: 'Bingo' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText('Travel Bingo')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Me' }));
+    await user.click(await screen.findByRole('button', { name: 'Travel Bingo' }));
+    expect(await screen.findByRole('tab', { name: 'Bingo' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tablist')).toBeInTheDocument();
   });
 
   it('has Leave the demo on Me, in place of Log out, with no Organiser and no Group stats row', async () => {

@@ -69,7 +69,7 @@ test('the guest demo starts at Days, then after rating opens on the sample trip 
   await page.setViewportSize({ width: 390, height: 844 });
   await enterAunty(page);
   await toRoute(page);
-  await expect(page.getByRole('tab')).toHaveText(['Route', /^To do/, 'Guide', 'Me']);
+  await expect(page.getByRole('tab')).toHaveText(['Route', /^To do/, 'Guide', 'Bingo', 'Me']);
   await expect(page.getByLabel('Trip view')).toBeVisible();
   await expect(page.getByText('9 days, about')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0);

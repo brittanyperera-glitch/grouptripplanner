@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { normaliseSub, normaliseTab, releasedTabs } from './tabs';
 import type { ReleasedTab } from './tabs';
 
-const ALL: ReleasedTab[] = ['Route', 'To do', 'Guide', 'Me'];
+// Changed deliberately (Brittany 2026-12-16): Bingo has its own tab, before Me.
+const ALL: ReleasedTab[] = ['Route', 'To do', 'Guide', 'Bingo', 'Me'];
 
 describe('releasedTabs', () => {
-  it('is Route, To do, Guide, Me before the trip, whatever crewOwes says', () => {
+  it('is Route, To do, Guide, Bingo, Me before the trip, whatever crewOwes says', () => {
     for (const crewOwes of [true, false, null]) expect(releasedTabs({ tripStarted: false, crewOwes })).toEqual(ALL);
   });
 
@@ -15,7 +16,7 @@ describe('releasedTabs', () => {
   });
 
   it('drops To do on the trip once nobody owes anything', () => {
-    expect(releasedTabs({ tripStarted: true, crewOwes: false })).toEqual(['Route', 'Guide', 'Me']);
+    expect(releasedTabs({ tripStarted: true, crewOwes: false })).toEqual(['Route', 'Guide', 'Bingo', 'Me']);
   });
 });
 
