@@ -21,7 +21,26 @@ async function enterAunty(page: Page, fromLanding = false) {
   await page.getByRole('button', { name: 'Aunty', exact: true }).click();
 }
 
+// Changed deliberately (Brittany 16 Dec 2026: guests "start from the start of the whole experience"): the guest plays days, pace
+// and the ratings first; the sample trip's reveal comes after they submit.
+test.describe.configure({ timeout: 240_000 });
+
+async function playToReveal(page: Page) {
+  await expect(page.getByText('Mission unlocked')).toHaveCount(0);
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await page.getByRole('button', { name: /^9 days/ }).click();
+  await page.getByRole('button', { name: /^Balanced/ }).click();
+  const submit = page.getByRole('button', { name: 'Done, submit' });
+  const skip = page.getByRole('button', { name: 'Skip the tutorial' });
+  for (let g = 0; g < 400 && !(await submit.isVisible()); g++) {
+    if (await skip.isVisible()) { await skip.click(); continue; }
+    await page.getByRole('button', { name: 'Meh', exact: true }).click({ timeout: 2000 }).catch(() => {});
+  }
+  await submit.click();
+}
+
 async function toRoute(page: Page) {
+  await playToReveal(page);
   await expect(page.getByText('Mission unlocked')).toBeVisible();
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await page.getByRole('button', { name: 'Close' }).click();
@@ -34,7 +53,7 @@ async function leaveFromMe(page: Page) {
   await expect(page.getByRole('heading', { name: 'Group Trip Hero' })).toBeVisible();
 }
 
-test('the guest demo opens on the sample trip with Route, To do, Guide and Me, and no organiser row', async ({ page }) => {
+test('the guest demo starts at Days, then after rating opens on the sample trip with Route, To do, Guide and Me, and no organiser row', async ({ page }) => {
   const errs = watchErrors(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await enterAunty(page);

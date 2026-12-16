@@ -11,19 +11,42 @@ import App from './App';
 beforeEach(() => { localStorage.clear(); window.location.hash = '#/guest'; });
 afterEach(() => { cleanup(); window.location.hash = ''; });
 
-async function guestOnRoute(user: ReturnType<typeof userEvent.setup>) {
+async function pickAunty(user: ReturnType<typeof userEvent.setup>) {
   render(<App />);
   await user.click(await screen.findByRole('button', { name: 'Choose your character' }));
   await user.click(await screen.findByRole('button', { name: 'Aunty' }));
+}
+
+// Brittany 16 Dec 2026: a guest starts at the start of the whole experience (days, pace, rating) before the sample trip's reveal.
+async function playToReveal(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: /^9 days/ }));
+  await user.click(await screen.findByRole('button', { name: /^Balanced/ }));
+  for (let g = 0; g < 100 && !screen.queryByRole('button', { name: 'Done, submit' }); g++) {
+    const skip = screen.queryByRole('button', { name: 'Skip the tutorial' });
+    await user.click(skip ?? await screen.findByRole('button', { name: 'Meh' }));
+  }
+  await user.click(screen.getByRole('button', { name: 'Done, submit' }));
+}
+
+async function guestOnRoute(user: ReturnType<typeof userEvent.setup>) {
+  await pickAunty(user);
+  await playToReveal(user);
   await user.click(await screen.findByRole('button', { name: 'Close' }));
 }
 
 describe('a guest on the sample trip', () => {
-  it('plays the route reveal once, then lands on Route with the four tabs and no header Menu', async () => {
+  it('starts on the Days step, not the trip: no reveal and no tabs yet', async () => {
     const user = userEvent.setup();
-    render(<App />);
-    await user.click(await screen.findByRole('button', { name: 'Choose your character' }));
-    await user.click(await screen.findByRole('button', { name: 'Aunty' }));
+    await pickAunty(user);
+    expect(await screen.findByRole('button', { name: /^9 days/ })).toBeInTheDocument();
+    expect(screen.queryByText('Mission unlocked')).toBeNull();
+    expect(screen.queryByRole('tablist')).toBeNull();
+  });
+
+  it('after days, pace and rating, plays the route reveal once, then lands on Route with the four tabs and no header Menu', async () => {
+    const user = userEvent.setup();
+    await pickAunty(user);
+    await playToReveal(user);
     expect(await screen.findByText('Mission unlocked')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Close' }));
