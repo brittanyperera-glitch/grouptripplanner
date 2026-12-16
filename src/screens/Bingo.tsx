@@ -75,7 +75,7 @@ function Sheet({ title, canSave, onSave, onClose, children }: SheetProps) {
   );
 }
 
-function SquareSheet({ square, onSave, onClose }: { square: BingoSquare; onSave(text: string, about?: Person): void; onClose(): void }) {
+function SquareSheet({ square, me, onSave, onClose }: { square: BingoSquare; me: string; onSave(text: string, about?: Person): void; onClose(): void }) {
   const [text, setText] = useState(square.text);
   const [about, setAbout] = useState<Person | ''>(square.about ?? '');
   // A written square can be cleared back to blank; a blank one cannot be saved empty.
@@ -90,7 +90,8 @@ function SquareSheet({ square, onSave, onClose }: { square: BingoSquare; onSave(
         <span className="st-label">{COPY.about}</span>
         <div className="st-chips">
           <button type="button" className="st-pill" aria-pressed={about === ''} onClick={() => setAbout('')}>{COPY.general}</button>
-          {PEOPLE.map(p => (
+          {/* Not about yourself (Brittany 2026-12-16). A square already saved about its maker keeps its pill, so nothing written is lost. */}
+          {PEOPLE.filter(p => p !== me || square.about === p).map(p => (
             <button key={p} type="button" className="st-pill bg-pill" aria-pressed={about === p} onClick={() => setAbout(p)}>
               <Avatar name={p} size={24} />{p}
             </button>
@@ -213,7 +214,7 @@ export default function Bingo({ onBack }: { onBack?: () => void }) {
             <button type="button" className="bg-link" onClick={() => setConfirmDel(true)}>{COPY.del}</button>
           )}
         </div>
-        {sheet?.kind === 'square' && sq && <SquareSheet square={sq} onClose={() => setSheet(null)} onSave={(t, a) => saveSquare(sheet.i, t, a)} />}
+        {sheet?.kind === 'square' && sq && <SquareSheet square={sq} me={me} onClose={() => setSheet(null)} onSave={(t, a) => saveSquare(sheet.i, t, a)} />}
         {sheet?.kind === 'title' && <TitleSheet title={card.title} onClose={() => setSheet(null)} onSave={t => { patch(card.id, c => ({ ...c, title: t })); setSheet(null); }} />}
       </div>
     );

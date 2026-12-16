@@ -127,6 +127,22 @@ describe('Travel Bingo screen', () => {
     expect(stored('Brittany')[0].squares[0].about).toBeUndefined();
   });
 
+  it('the About pills leave out the person making the card, but a square already about them keeps it', async () => {
+    const own = blank(); own.squares[0] = { text: 'Old one', about: 'Brittany', ticked: false };
+    seedBingo('Brittany', [own]);
+    const u = userEvent.setup();
+    mount();
+    await u.click(await screen.findByRole('button', { name: /Blank/ }));
+    await u.click(screen.getByRole('button', { name: 'Add square 2' }));
+    const pills = within(sheet()).getByRole('group', { name: 'About' });
+    expect(within(pills).queryByRole('button', { name: /Brittany/ })).toBeNull();
+    expect(within(pills).getByRole('button', { name: /Alex/ })).toBeInTheDocument();
+    await u.click(within(sheet()).getByRole('button', { name: 'Cancel' }));
+    await u.click(screen.getByRole('button', { name: /Edit square 1/ }));
+    expect(within(sheet()).getByRole('button', { name: /Brittany/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(stored('Brittany')[0].squares[0]).toMatchObject({ text: 'Old one', about: 'Brittany' });
+  });
+
   it('Cancel and Esc write nothing and return focus to the square', async () => {
     seedBingo('Brittany', [blank()]);
     const u = userEvent.setup();
