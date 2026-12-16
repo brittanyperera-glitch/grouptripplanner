@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { finalListFrom, tierOf } from '../lib/ranking';
 import { useApp } from '../state';
-import { PEOPLE } from '../types';
+import { FOUNDERS } from '../types';
 import type { GroupResult, Item, Ranking } from '../types';
 import Rerank from './Rerank';
 
@@ -31,7 +31,7 @@ export default function Finalize({ group, editing = false, onSaved }: { group: G
 export function EditListRow({ group, onEdit }: { group: GroupResult; onEdit: () => void }) {
   return (
     <section className="body edit-list" aria-label="Your final list">
-      <div className="sub">Your list is saved. {group.finalized.length} of {PEOPLE.length} done.</div>
+      <div className="sub">Your list is saved. {group.finalized.length} of {FOUNDERS.length} done.</div>
       <button className="link" onClick={onEdit}>Edit my list</button>
     </section>
   );

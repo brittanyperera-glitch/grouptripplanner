@@ -9,6 +9,7 @@ import QuipBurst from './components/QuipBurst';
 import type { QuipKind } from './components/QuipBurst';
 import { QuipGate } from './components/quipRate';
 import { groupAwards } from './lib/awards';
+import { allSubmitted } from './lib/group';
 import { awardForks, awardsKey, awardsOpen, ideaKey, isFinalizing, openItems, routePlan, tabBadges, toRate } from './lib/openItems';
 import type { OpenItem } from './lib/openItems';
 import { gameOn, spyActive } from './lib/missions';
@@ -74,7 +75,7 @@ import { clearTripKey, readTripKey } from './store/tripKey';
 import { clearLocalProgress } from './store/fresh';
 import { isLocalStoreKey } from './store/local';
 import { useGroupResult, usePersonPlan } from './workers/usePlan';
-import { AREAS, emptyRanking, GUESTS, isGuest, PEOPLE } from './types';
+import { AREAS, emptyRanking, FOUNDERS, GUESTS, isGuest, PEOPLE } from './types';
 import type { Area, Genre, GroupResult, Item, Pace as PaceT, Person, Player, Ranking, Response, Store, Tier } from './types';
 
 type Step = 'days' | 'pace' | 'howto' | 'rate' | 'knockouts' | 'tabs';
@@ -150,11 +151,11 @@ function VoteTripTab() {
   const { data: plan } = usePersonPlan(resp, items, legs);
   // Same test as group.open in lib/group.ts: all five trip members have submitted.
   // A released plan is already decided: it does not wait for everyone to have submitted, or one person starting over would hide it.
-  const open = PEOPLE.every(p => state.responses[p]?.submitted) || !!releaseFor(me);
+  const open = allSubmitted(state.responses) || !!releaseFor(me);
   const view: TripView = picked ?? (open ? 'group' : 'mine');
   let content;
   if (view === 'group' && open) content = <GroupTrip />;
-  else if (view === 'group') content = <section className="body" aria-label="Group trip, not open yet"><BigState headline="The plan is locked." sub="It opens when all five have finished rating. Ask the slow ones." crew={{ label: 'Who has finished rating', done: p => !!state.responses[p]?.submitted, doneLabel: 'finished rating', waitLabel: 'still rating', caption: `${PEOPLE.filter(p => state.responses[p]?.submitted).length} of ${PEOPLE.length} done` }} /></section>;
+  else if (view === 'group') content = <section className="body" aria-label="Group trip, not open yet"><BigState headline="The plan is locked." sub="It opens when all five have finished rating. Ask the slow ones." crew={{ label: 'Who has finished rating', done: p => !!state.responses[p]?.submitted, doneLabel: 'finished rating', waitLabel: 'still rating', caption: `${FOUNDERS.filter(p => state.responses[p]?.submitted).length} of ${FOUNDERS.length} done` }} /></section>;
   else if (!resp) content = <div className="body"><div className="sub">Loading</div></div>;
   else if (!plan) content = <div className="body"><div className="sub">Working out the plan...</div></div>;
   else content = <MyTrip plan={plan} days={resp.flex ? 14 : resp.days ?? 9} />;
@@ -205,7 +206,7 @@ function GroupTab({ view, onView }: { view: GroupView; onView(v: GroupView): voi
 
 function SuggestTab() {
   const { state } = useApp();
-  return <Suggest open={PEOPLE.every(p => state.responses[p]?.submitted)} />;
+  return <Suggest open={allSubmitted(state.responses)} />;
 }
 
 // Picks is drawn inside Flow, which holds my draft ranking.
@@ -434,8 +435,9 @@ function Flow({ me, say, onStartOver }: { me: Player; say: Say; onStartOver(): v
   const unrated = toRate(items, draft.rated)
     .sort((a, b) => Number(b.id === undone) - Number(a.id === undone) || AREAS.indexOf(a.area) - AREAS.indexOf(b.area));
   // Only the five trip members are in the group: a guest is never locked out by the seeded crew.
-  const statsOpen = !isGuest(me) && PEOPLE.every(p => state.responses[p]?.submitted);
-  const locked = (PEOPLE as readonly string[]).includes(me) && PEOPLE.every(p => (p === me ? draft.submitted : state.responses[p]?.submitted));
+  const statsOpen = !isGuest(me) && allSubmitted(state.responses);
+  // Ratings lock once the five and I have submitted; a late joiner (Robbie) locks only himself.
+  const locked = (PEOPLE as readonly string[]).includes(me) && draft.submitted && allSubmitted(state.responses, { name: me, submitted: true });
   const shown: Step = locked ? 'tabs' : step;
   const awardList = useMemo(() => (group && awardsOpen(group, state) ? groupAwards(state, items, GENRES, awardForks(group)) : []), [group, state, items]);
   const awardsUnseen = awardList.length > 0 && awardsSeen !== awardsKey(awardList);

@@ -3,9 +3,10 @@ import catalogue from '../data/catalogue.json';
 import genres from '../data/genres.json';
 import legs from '../data/legs.json';
 import { seedState } from '../guest/seed';
-import { PEOPLE, type AppState, type Genre, type GroupResult, type Item, type Leg, type Pace, type Person } from '../types';
+import { FOUNDERS, type AppState, type Genre, type GroupResult, type Item, type Leg, type Pace, type Person } from '../types';
 import { groupResult, VOTES_TO_RESOLVE } from './group';
 import { finalListFrom } from './ranking';
+// Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The vote engine counts the five who voted (FOUNDERS), so these rows and votes are theirs.
 
 // The catalogue as deployed, scuba (late: true) included: nothing is filtered out.
 const ALL = (catalogue as unknown as { items: Item[] }).items;
@@ -27,7 +28,7 @@ const tally = (s: AppState, forkId: string) => {
   const n = (c: 'a' | 'b') => [...latest.values()].filter(x => x === c).length;
   return { a: n('a'), b: n('b') };
 };
-const sealed = (s: AppState) => PEOPLE.every(p => !!s.responses[p]?.final);
+const sealed = (s: AppState) => FOUNDERS.every(p => !!s.responses[p]?.final);
 const isLateFork = (forkId: string) => LATE_IDS.some(id => forkId === `ko:${id}`);
 
 // One random history: votes on open questions, Finalize lists saved when allowed, and scuba approved
@@ -36,7 +37,7 @@ function history(seed: number, seen: Set<string>): string[] {
   const rnd = mulberry32(seed);
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)];
   const s = seedState();
-  for (const p of PEOPLE) { const r = s.responses[p]!; r.days = pick([5, 7, 9, 9, 12, 14, 21]); r.pace = pick([0, 1, 1, 2] as Pace[]); }
+  for (const p of FOUNDERS) { const r = s.responses[p]!; r.days = pick([5, 7, 9, 9, 12, 14, 21]); r.pace = pick([0, 1, 1, 2] as Pace[]); }
   const mode = seed % 3; // 0: approved from the start, 1: at a random step, 2: after the lock
   const approveAt = mode === 0 ? 0 : mode === 1 ? Math.floor(rnd() * 30) : Infinity;
   let approved = mode === 0;
@@ -84,7 +85,7 @@ function history(seed: number, seen: Set<string>): string[] {
       const k = pick(g.knockouts);
       for (let n = 1 + Math.floor(rnd() * 3); n > 0; n--) {
         const has = (p: Person, forkId: string) => s.votes.some(v => v.name === p && v.forkId === forkId);
-        const fresh = PEOPLE.filter(p => (k.genre ? !k.a.every(id => has(p, `genre:${k.genre!.id}:${id}`)) : !has(p, k.forkId)));
+        const fresh = FOUNDERS.filter(p => (k.genre ? !k.a.every(id => has(p, `genre:${k.genre!.id}:${id}`)) : !has(p, k.forkId)));
         if (!fresh.length) break;
         const name: Person = pick(fresh);
         if (k.genre) for (const id of k.a) s.votes.push({ forkId: `genre:${k.genre.id}:${id}`, name, choice: rnd() < 0.6 ? 'a' : 'b' });
@@ -93,7 +94,7 @@ function history(seed: number, seen: Set<string>): string[] {
       continue;
     }
     // Nothing open: someone saves a Finalize list, as the Finalize screen allows.
-    const todo = PEOPLE.filter(p => !s.responses[p]!.final);
+    const todo = FOUNDERS.filter(p => !s.responses[p]!.final);
     if (g.final && !g.locked && todo.length) { const p = pick(todo); s.responses[p]!.final = finalListFrom(s.responses[p]!.ranking, g.knocked); continue; }
     if (!approved) { approved = true; continue; }
     break;

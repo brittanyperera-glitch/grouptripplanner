@@ -2,8 +2,8 @@ import './GroupAnswers.css';
 import { CARD_COPY } from './interviewCopy';
 import { groupSummary, journeyFlags, journeyLimitOf } from '../lib/stays';
 import { useApp } from '../state';
-import { PEOPLE } from '../types';
-import type { CrewStays, Leg, Player, Plan } from '../types';
+import { FOUNDERS, PEOPLE } from '../types';
+import type { CrewStays, Leg, Person, Player, Plan } from '../types';
 
 /** Counts only appear, and journey notes show, once this many people have finished the quiz. */
 export const MIN_FINISHED = 3;
@@ -48,12 +48,13 @@ export function answerSections(crew: CrewStays[]): AnswerSection[] {
   ].filter(s => s.rows.length > 0);
 }
 
+// Out of the five who took the quiz before Robbie joined, plus him once he has: he is never counted as owing it.
 export function GroupAnswersView({ crew }: { crew: CrewStays[] }) {
   if (crew.length < MIN_FINISHED) return null;
   const sections = answerSections(crew);
   return (
     <details className="ga-row">
-      <summary className="ga-head"><b>Group answers</b><small>{crew.length} of {PEOPLE.length} done</small></summary>
+      <summary className="ga-head"><b>Group answers</b><small>{crew.length} of {FOUNDERS.length + crew.filter(c => !FOUNDERS.includes(c.name as Person)).length} done</small></summary>
       <div className="ga-body">
         <p className="ga-note">Only counts. Nobody sees who said what.</p>
         {sections.map(s => (

@@ -10,9 +10,10 @@ const has = (svg: SVGSVGElement, part: string) => svg.querySelector(`[data-part=
 const scaleY = (svg: SVGSVGElement) => Number(svg.querySelector('g[transform]')!.getAttribute('transform')!.match(/scale\([\d.]+ ([\d.]+)\)/)![1]);
 
 describe('full-body avatars', () => {
-  it('draws five different characters', () => {
+  // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member.
+  it('draws six different characters', () => {
     const shapes = PEOPLE.map(p => draw(p).innerHTML.replace(/av-\w+-full/g, ''));
-    expect(new Set(shapes).size).toBe(5);
+    expect(new Set(shapes).size).toBe(6);
   });
 
   it('gives glasses to Antek and Saulie only, and loafers to Antek only', () => {
@@ -49,13 +50,14 @@ describe('full-body avatars', () => {
 });
 
 describe('image avatars', () => {
-  it('are on by default for all five and keep the real height order from the feet', () => {
+  // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member.
+  it('are on by default for all six and keep the real height order from the feet', () => {
     const h = Object.fromEntries(PEOPLE.map(p => {
       const svg = render(<Avatar name={p} crop="full" size={200} />).container.querySelector('svg') as SVGSVGElement;
       expect(svg.querySelector('image')?.getAttribute('href')).toBe(`/img/players/${p.toLowerCase()}.png`);
       return [p, Number(svg.querySelector('image')!.getAttribute('height'))];
     })) as Record<Person, number>;
-    expect([...PEOPLE].sort((a, b) => h[b] - h[a])).toEqual(['Alex', 'Saulie', 'Antek', 'Lazza', 'Brittany']);
+    expect([...PEOPLE].sort((a, b) => h[b] - h[a])).toEqual(['Alex', 'Saulie', 'Robbie', 'Antek', 'Lazza', 'Brittany']);
   });
 
   it('the head-and-shoulders crop starts at the top of the figure so the face is inside it', () => {

@@ -9,7 +9,7 @@ import type { Copy } from '../state';
 import { GUESTS, isGuest, PEOPLE } from '../types';
 import { allSubmitted } from '../lib/group';
 import type { Player } from '../types';
-import { artSrc, cardColours, cardData, cardLayout, cardNo, FRIEND_LABELS, metaText, PALETTE, renderCardBlob, textSize, tierOf, tripStats } from './profileCard';
+import { artSrc, cardColours, cardData, cardLayout, cardNo, FRIEND_LABELS, metaText, PALETTE, renderCardBlob, statFill, textSize, tierOf, tripStats } from './profileCard';
 import type { Box, CardData, CardFriends, CardStat } from './profileCard';
 import { posterFile, PosterWhen, shareOrDownload, TRAVEL_POSTER } from './Poster';
 import { releaseFor } from '../lib/release';
@@ -94,8 +94,8 @@ function Card({ d, tilt }: { d: CardData; tilt: boolean }) {
               <div key={s.label} className="pf-c-stat" data-tier={tierOf(s.value)}>
                 <span className="pf-c-label">{s.label}</span>
                 <span className="pf-c-bar" role="meter" aria-label={s.label} aria-valuemin={0} aria-valuemax={10}
-                  aria-valuenow={Math.min(10, s.value)} aria-valuetext={String(s.value)}>
-                  <span style={{ '--v': Math.min(10, s.value) / 10 } as CSSProperties} />
+                  aria-valuenow={10 * statFill(s.value)} aria-valuetext={String(s.value)}>
+                  <span style={{ '--v': statFill(s.value) } as CSSProperties} />
                 </span>
                 <span className={`pf-c-val${s.value > 10 ? ' over' : ''}`}>{s.value}</span>
               </div>

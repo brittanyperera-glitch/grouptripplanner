@@ -1,4 +1,4 @@
-import { isGuest, PEOPLE } from '../types';
+import { isGuest, FOUNDERS } from '../types';
 import { genreForkId } from './votes';
 import type { GroupResult, Knockout, Person, Player, Vote } from '../types';
 
@@ -14,6 +14,6 @@ function guestVoted(k: Knockout, votes: Vote[], me: Player): boolean {
 export function outstanding(group: GroupResult, votes: Vote[], me: Player | null): { open: number; mine: number; others: Person[] } {
   const ks = group.knockouts;
   const mine = me === null ? 0 : ks.filter(k => !(isGuest(me) ? guestVoted(k, votes, me) : heard(k, me as Person))).length;
-  const others = PEOPLE.filter(p => p !== me && ks.some(k => !heard(k, p)));
+  const others = FOUNDERS.filter(p => p !== me && ks.some(k => !heard(k, p)));
   return { open: ks.length, mine, others };
 }

@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { PEOPLE } from '../types';
+import { FOUNDERS } from '../types';
 import type { Person } from '../types';
 import Avatar from './Avatar';
 import { IconCheck, IconClock } from './Icons';
@@ -40,7 +40,8 @@ export default function BigState({ headline, sub, crew, action, compact, childre
       {crew && (
         <>
           <ul className="bs-crew" aria-label={crew.label}>
-            {PEOPLE.map(p => {
+            {/* Every BigState crew strip is a step the five closed before Robbie joined, so he is never shown as waited on. */}
+            {FOUNDERS.map(p => {
               const ok = crew.done(p);
               return (
                 <li key={p} className="bs-p" data-done={ok} aria-label={`${p}, ${ok ? crew.doneLabel : crew.waitLabel}`}>

@@ -1,5 +1,5 @@
 create table if not exists responses (
-  name text primary key check (name in ('Brittany','Alex','Antek','Lazza','Saulie')),
+  name text primary key check (name in ('Brittany','Alex','Antek','Lazza','Saulie','Robbie')),
   days int,
   flex boolean not null default false,
   pace int,
@@ -11,7 +11,7 @@ create table if not exists responses (
 
 create table if not exists suggestions (
   id uuid primary key default gen_random_uuid(),
-  name text not null check (name in ('Brittany','Alex','Antek','Lazza','Saulie')),
+  name text not null check (name in ('Brittany','Alex','Antek','Lazza','Saulie','Robbie')),
   title text not null check (length(title) <= 80),
   area text,
   note text check (length(note) <= 300),
@@ -21,7 +21,7 @@ create table if not exists suggestions (
 
 create table if not exists knockout_votes (
   fork_id text,
-  name text check (name in ('Brittany','Alex','Antek','Lazza','Saulie')),
+  name text check (name in ('Brittany','Alex','Antek','Lazza','Saulie','Robbie')),
   choice text not null check (choice in ('a','b')),
   primary key (fork_id, name)
 );
@@ -38,7 +38,7 @@ create table if not exists choice_log (
 
 /* Stays phase: one row per person (quiz answers, lock-in, ranks, bingo). Not in the realtime publication: the app reloads on a broadcast ping. */
 create table if not exists crew_stays (
-  name text primary key check (name in ('Brittany','Alex','Antek','Lazza','Saulie')),
+  name text primary key check (name in ('Brittany','Alex','Antek','Lazza','Saulie','Robbie')),
   prefs jsonb not null default '[]',
   quiz_done boolean not null default false,
   locked boolean not null default false,
@@ -50,7 +50,7 @@ create table if not exists crew_stays (
 /* Stays phase: places the crew suggest per area. Anon cannot delete, so a suggestion is taken down by status 'withdrawn'. */
 create table if not exists place_suggestions (
   id uuid primary key default gen_random_uuid(),
-  name text not null check (name in ('Brittany','Alex','Antek','Lazza','Saulie')),
+  name text not null check (name in ('Brittany','Alex','Antek','Lazza','Saulie','Robbie')),
   area text not null,
   kind text not null,
   title text not null,
@@ -82,7 +82,7 @@ alter table knockout_votes enable row level security;
 alter table choice_log enable row level security;
 /* Trip admin checklist: one row per person, items is a map of item id to that person's entry (done, price, reference, note). Not in the realtime publication. */
 create table if not exists trip_admin (
-  name text primary key check (name in ('Brittany','Alex','Antek','Lazza','Saulie')),
+  name text primary key check (name in ('Brittany','Alex','Antek','Lazza','Saulie','Robbie')),
   items jsonb not null default '{}' check (octet_length(items::text) <= 20000),
   updated_at timestamptz not null default now()
 );
@@ -90,7 +90,7 @@ create table if not exists trip_admin (
 /* Complaints from the Group tab: append-only, so anon gets insert and select but no update. */
 create table if not exists complaints (
   id uuid primary key default gen_random_uuid(),
-  name text not null check (name in ('Brittany','Alex','Antek','Lazza','Saulie')),
+  name text not null check (name in ('Brittany','Alex','Antek','Lazza','Saulie','Robbie')),
   text text not null check (length(text) between 1 and 500),
   created_at timestamptz not null default now()
 );
@@ -157,7 +157,7 @@ alter table trip_settings add column if not exists last_day_start text check (la
 
 /* Final stage: arrival and departure per traveller, as Sri Lanka local 'YYYY-MM-DDTHH:mm' text. */
 create table if not exists travellers (
-  name text primary key check (name = any (array['Brittany','Alex','Antek','Lazza','Saulie'])),
+  name text primary key check (name = any (array['Brittany','Alex','Antek','Lazza','Saulie','Robbie'])),
   arrive_local text,
   arrive_flight text check (char_length(arrive_flight) <= 12),
   depart_local text,
@@ -168,7 +168,7 @@ create table if not exists travellers (
 /* Final stage: who is booking each item. A null owner is unclaimed, and anon cannot delete. */
 create table if not exists booking_claims (
   item_id text primary key check (char_length(item_id) between 1 and 80),
-  owner text check (owner is null or owner in ('Brittany','Alex','Antek','Lazza','Saulie')),
+  owner text check (owner is null or owner in ('Brittany','Alex','Antek','Lazza','Saulie','Robbie')),
   updated_at timestamptz not null default now()
 );
 

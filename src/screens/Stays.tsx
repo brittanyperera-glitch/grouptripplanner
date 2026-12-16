@@ -13,7 +13,6 @@ import { finalSub, nightsNote, outcome, rankedBy, scoutOf, STAY_COPY, STEPS, sta
 import type { Outcome, Step } from '../lib/stayflow';
 import { rankPoints } from '../lib/stays';
 import { useApp } from '../state';
-import { PEOPLE } from '../types';
 import type { Area, PlaceKind, PlaceSuggestion } from '../types';
 import { useGroupResult } from '../workers/usePlan';
 import StayAddSheet from './StayAddSheet';
@@ -123,10 +122,10 @@ export default function Stays({ onQuiz, spy = false, target, back, backLabel = '
         );
       case 'lock': {
         if (status.locked) {
-          const n = PEOPLE.filter(p => ctx.crewOf[p]?.locked).length;
+          const n = ctx.participants.filter(p => ctx.crewOf[p]?.locked).length;
           return (
             <BigState compact headline={C.waiting.headline} sub={C.waiting.sub}
-              crew={{ label: C.waiting.label, done: p => ctx.crewOf[p]?.locked === true, doneLabel: C.waiting.done, waitLabel: C.waiting.wait, caption: C.waiting.caption(n, PEOPLE.length) }} />
+              crew={{ label: C.waiting.label, done: p => ctx.crewOf[p]?.locked === true, doneLabel: C.waiting.done, waitLabel: C.waiting.wait, caption: C.waiting.caption(n, ctx.participants.length) }} />
           );
         }
         return (
@@ -156,7 +155,7 @@ export default function Stays({ onQuiz, spy = false, target, back, backLabel = '
             {closable.map(a => (
               <button key={a} type="button" className="st-ghost st-close" title={C.closeRank.hint} onClick={() => { void store.saveStaysAdmin({ closed: [...ctx.admin.closed, a] }); }}>{C.closeRank.go(a)}</button>
             ))}
-            {votable && <button type="button" className="cta" onClick={() => setView({ kind: 'vote' })}>{C.final.go}</button>}
+            {votable && ctx.participants.includes(me) && <button type="button" className="cta" onClick={() => setView({ kind: 'vote' })}>{C.final.go}</button>}
             {finished && openAdmin && !releaseFor(me) && <button type="button" className="cta" onClick={openAdmin}>{NEXT}</button>}
           </>
         );

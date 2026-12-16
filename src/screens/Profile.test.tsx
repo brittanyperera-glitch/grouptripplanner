@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import copyData from '../content/copy.json';
 import profile from '../content/profile.json';
-import { emptyRanking, GUESTS, isGuest, PEOPLE } from '../types';
+import { emptyRanking, FOUNDERS, GUESTS, isGuest, PEOPLE } from '../types';
 import type { Person, Player, Tier } from '../types';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
@@ -14,7 +14,7 @@ import { AppProvider, useApp } from '../state';
 import Friends from './Friends';
 import ConnectedProfile, { ProfileView as Profile, VIEW_KEY } from './Profile';
 import { PosterWhen } from './Poster';
-import { artSrc, cardColours, cardData, cardLayout, cardNo, CARD_H, CARD_W, contrast, FRIEND_LABELS, rarityOf, renderCardBlob, selfieSrc, tierOf, tripStats } from './profileCard';
+import { artSrc, cardColours, cardData, cardLayout, cardNo, CARD_H, CARD_W, contrast, FRIEND_LABELS, rarityOf, renderCardBlob, selfieSrc, statFill, tierOf, tripStats } from './profileCard';
 
 function PickThen({ who, children }: { who: Player; children: ReactNode }) {
   const { setMe, me } = useApp();
@@ -29,6 +29,8 @@ const FACTS: Record<string, string> = {
   Lazza: 'IS NOT A PERMANENT RESIDENT OF GREAT BRITAIN & NORTHERN IRELAND',
   Antek: 'IS NEARLY FLUENT IN ENGLISH',
   Brittany: '34TH IN LINE TO THE SRI LANKAN THRONE',
+  // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member.
+  Robbie: 'IS THE SURPRISE GUEST',
 };
 
 const players = (copyData as unknown as { players: Record<string, { title: string; stats: { label: string; value: number }[] }> }).players;
@@ -252,15 +254,16 @@ describe('card hero layout (all 8 players)', () => {
 // Brittany 2026-10-16: "Once we start getting friendship stats we should put the top one the top 2 on the Pokemon cards".
 describe('friendship strip on the card', () => {
   // Five submitted rows rating the same four places, spread so Brittany has a twin (Alex) and a clash.
-  const PICKS: Record<Person, Tier[]> = {
+// Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The rows are the five's; he has none.
+  const PICKS: Partial<Record<Person, Tier[]>> = {
     Brittany: ['must', 'must', 'keen', 'skip'], Alex: ['must', 'keen', 'meh', 'skip'], Antek: ['skip', 'skip', 'must', 'must'],
     Lazza: ['keen', 'meh', 'meh', 'meh'], Saulie: ['meh', 'keen', 'skip', 'keen'],
   };
   const groupState = () => {
     const s = seedState();
-    for (const p of PEOPLE) {
+    for (const p of FOUNDERS) {
       const ranking = emptyRanking();
-      PICKS[p].forEach((t, i) => ranking[t].push([`p${i}`]));
+      PICKS[p]!.forEach((t, i) => ranking[t].push([`p${i}`]));
       s.responses[p] = { ...s.responses[p]!, ranking, rated: ['p0', 'p1', 'p2', 'p3'], submitted: true };
     }
     return s;
@@ -522,6 +525,23 @@ describe('profile motion', () => {
     const card = screen.getByRole('article');
     aim(card, 200, 0);
     expect(card.style.getPropertyValue('--pf-ry')).toBe('');
+  });
+});
+
+// Robbie's joke stats (Brittany 2026-12-16): 10000 and -10 keep their numbers; only the bar fill is held to 0 to 10.
+describe('out-of-range stats', () => {
+  it('clamps the fill and keeps the number', () => {
+    expect([-10, 0, 5, 10, 10000].map(statFill)).toEqual([0, 0, 0.5, 1, 1]);
+    expect(cardData('Robbie', 6, 6, players.Robbie).stats.map(s => s.value)).toEqual([5, 10000, -10]);
+    render(<Profile name="Robbie" players={players} onBack={() => {}} />);
+    const fill = (label: string) => (screen.getByRole('meter', { name: label }).firstElementChild as HTMLElement).style.getPropertyValue('--v');
+    expect(screen.getByRole('meter', { name: 'Probably called Bartholemew' })).toHaveAttribute('aria-valuenow', '10');
+    expect(fill('Probably called Bartholemew')).toBe('1');
+    expect(screen.getByRole('meter', { name: 'Notice for trip' })).toHaveAttribute('aria-valuenow', '0');
+    expect(screen.getByRole('meter', { name: 'Notice for trip' })).toHaveAttribute('aria-valuetext', '-10');
+    expect(fill('Notice for trip')).toBe('0');
+    expect(screen.getByText('-10')).toBeInTheDocument();
+    expect(screen.getByText('10000')).toBeInTheDocument();
   });
 });
 

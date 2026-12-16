@@ -34,7 +34,8 @@
       "Tuktuk": "shouldn't you be driving?",
       "Aunty": "welcome aunty!",
       "Groom": "congratulations on the wedding :)",
-      "Saulie": "sadly no 5-star-resorts on the cards for mr money-bags, hope that's okay"
+      "Saulie": "sadly no 5-star-resorts on the cards for mr money-bags, hope that's okay",
+      "Robbie": "welcome aboard robbie, let's get you caught up"
     },
     "days": {},
     "pace": {
@@ -281,6 +282,14 @@
           "label": "Hostel tolerance",
           "value": 2
         }
+      ]
+    },
+    "Robbie": {
+      "title": "The surprise guest",
+      "stats": [
+        { "label": "Gets it wrong", "value": 5 },
+        { "label": "Probably called Bartholemew", "value": 10000 },
+        { "label": "Notice for trip", "value": -10 }
       ]
     }
   }

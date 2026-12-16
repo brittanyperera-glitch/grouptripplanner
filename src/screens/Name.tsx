@@ -8,6 +8,7 @@ import './Landing.css';
 import type { Copy } from '../state';
 import './Lockin.css';
 import { PEOPLE } from '../types';
+import { statFill } from './profileCard';
 import { tripWhen } from './Poster';
 import type { Player } from '../types';
 
@@ -23,8 +24,8 @@ function StatBars({ stats }: { stats: { label: string; value: number }[] }) {
         <div key={st.label} className="stat">
           <span className="stat-label">{st.label}</span>
           {/* Joke stats can go past 10 ("ego 11", "president 100"): the bar fills, then breaks the scale. */}
-          <span className={`bar${st.value > 10 ? ' over' : ''}`} role="meter" aria-label={st.label} aria-valuemin={0} aria-valuemax={10} aria-valuenow={Math.min(10, st.value)} aria-valuetext={String(st.value)}>
-            <span style={{ '--v': Math.min(10, st.value) / 10, '--i': i } as CSSProperties} />
+          <span className={`bar${st.value > 10 ? ' over' : ''}`} role="meter" aria-label={st.label} aria-valuemin={0} aria-valuemax={10} aria-valuenow={10 * statFill(st.value)} aria-valuetext={String(st.value)}>
+            <span style={{ '--v': statFill(st.value), '--i': i } as CSSProperties} />
           </span>
           <span className="stat-val">{st.value}</span>
         </div>
@@ -130,7 +131,7 @@ export default function Name({ welcome, welcomeSub, when = tripWhen(null), playe
   const card = players[chosen];
   const stats = (card?.stats ?? [])
     .filter(st => st.label && Number.isFinite(st.value))
-    .map(st => ({ label: st.label, value: Math.max(0, st.value) }));
+    .map(st => ({ label: st.label, value: st.value }));
 
   return (
     <div className="welcome">
