@@ -22,6 +22,8 @@ const written = (card: BingoCard) => card.squares.filter(filled).length;
 const newId = () => `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const blankSquares = (): BingoSquare[] => Array.from({ length: SQUARES }, () => ({ text: '', ticked: false }));
 
+const LOCKED_AT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Colombo' });
+
 const COPY = {
   title: 'Travel Bingo',
   lock: 'Your cards are only shown to you in the app.',
@@ -53,7 +55,8 @@ const COPY = {
   lockAsk: 'Lock your predictions? You can still tick squares, but not change them.',
   lockYes: 'Yes, lock it',
   lockNo: 'Keep editing',
-  locked: 'Locked in. You can still tick.',
+  // Sri Lanka time, where the trip runs (as Organiser shows times).
+  locked: (iso: string) => `Locked ${LOCKED_AT.format(new Date(iso)).replace(' at ', ', ')}`,
 };
 
 const LockIcon = () => (
@@ -167,7 +170,7 @@ export default function Bingo({ onBack }: { onBack?: () => void }) {
     const lockIn = () => { patch(card.id, c => ({ ...c, locked: new Date().toISOString() })); setConfirmLock(false); setSheet(null); };
     const saveSquare = (i: number, text: string, about?: Person) => {
       if (locked) return;
-      patch(card.id, c => ({
+      patch(card.id, c => (c.locked ? c : {
         ...c,
         squares: c.squares.map((s, j) => {
           if (j !== i) return s;
@@ -211,7 +214,7 @@ export default function Bingo({ onBack }: { onBack?: () => void }) {
         <div className={`bg-status${full ? ' full' : ''}`} aria-live="polite">
           {full ? COPY.full : n === 1 ? COPY.line : n > 1 ? COPY.lines(n) : ''}
         </div>
-        {locked && <div className="bg-locked"><LockIcon />{COPY.locked}</div>}
+        {locked && <div className="bg-locked"><LockIcon />{COPY.locked(card.locked!)}</div>}
         {!locked && ready && (confirmLock ? (
           <div className="bg-lockask" role="group" aria-label={COPY.lockAsk}>
             <span>{COPY.lockAsk}</span>
@@ -237,7 +240,7 @@ export default function Bingo({ onBack }: { onBack?: () => void }) {
           )}
         </div>
         {!locked && sheet?.kind === 'square' && sq && <SquareSheet square={sq} me={me} onClose={() => setSheet(null)} onSave={(t, a) => saveSquare(sheet.i, t, a)} />}
-        {!locked && sheet?.kind === 'title' && <TitleSheet title={card.title} onClose={() => setSheet(null)} onSave={t => { patch(card.id, c => ({ ...c, title: t })); setSheet(null); }} />}
+        {!locked && sheet?.kind === 'title' && <TitleSheet title={card.title} onClose={() => setSheet(null)} onSave={t => { patch(card.id, c => (c.locked ? c : { ...c, title: t })); setSheet(null); }} />}
       </div>
     );
   }
