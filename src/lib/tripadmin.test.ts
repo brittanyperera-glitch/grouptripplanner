@@ -298,4 +298,38 @@ describe('the shared board after review', () => {
     expect(rowFits(full, 'Alex', removal)).toBe(true);
     expect(rowFits(write(full, 'Alex', 'todo:2', removal['todo:2']), 'Alex', tick)).toBe(true);
   });
+
+  // Review 2026-12-17: unticking or removing someone else's item adds a key to my row, and must still fit up to the hard limit.
+  describe('on my row at about 19500 bytes', () => {
+    const big = { done: true, doneAt: T0, at: T0, tickedBy: 'Alex' as const, kind: 'todo' as const, label: 'x'.repeat(120), details: 'y'.repeat(300), textAt: T0, textBy: 'Alex' as const, createdAt: T0 };
+    const mine = { ...Object.fromEntries(Array.from({ length: 28 }, (_, i) => [`todo:${i}`, big])), 'book:pad': { done: false, note: 'z'.repeat(480) } };
+    let near = base({ tripAdmin: { Alex: { name: 'Alex', updatedAt: 't', items: mine } } });
+    near = write(near, 'Lazza', 'todo:lazza', { done: false, kind: 'todo', label: 'Buy sim cards', createdAt: T0, textAt: T0, textBy: 'Lazza' });
+    near = write(near, 'Saulie', 'book:train', boardTick(near, 'Saulie', 'book:train', true, T0));
+
+    it('a tick or a new to do of my own is refused', () => {
+      expect(rowFits(near, 'Alex', {})).toBe(true);
+      expect(rowFits(near, 'Alex', { 'book:sigiriya': boardTick(near, 'Alex', 'book:sigiriya', true, T1) })).toBe(false);
+      const t = newTodo('One more', T1, 'Alex')!;
+      expect(rowFits(near, 'Alex', { [t.id]: t.entry })).toBe(false);
+    });
+
+    it('removeOthers: removing Lazza\'s to do fits, and hides it', () => {
+      const patch = { 'todo:lazza': boardRemove(near, 'Alex', 'todo:lazza', T1) };
+      expect(rowFits(near, 'Alex', patch)).toBe(true);
+      expect(generalItems(write(near, 'Alex', 'todo:lazza', patch['todo:lazza'])).map(g => g.id)).not.toContain('todo:lazza');
+    });
+
+    it('untickOthers: unticking Saulie\'s tick fits, and unticks it', () => {
+      const patch = { 'book:train': boardTick(near, 'Alex', 'book:train', false, T1) };
+      expect(rowFits(near, 'Alex', patch)).toBe(true);
+      expect(doneBy(write(near, 'Alex', 'book:train', patch['book:train']), 'book:train')).toEqual([]);
+    });
+
+    it('a text write dressed as an untick, or anything past 20000 bytes, is still refused', () => {
+      expect(rowFits(near, 'Alex', { 'book:train': { ...boardTick(near, 'Alex', 'book:train', false, T1), details: 'd'.repeat(300) } })).toBe(false);
+      const over = { 'todo:a': { done: false, removed: true, label: 'l'.repeat(500) } };
+      expect(rowFits(near, 'Alex', over)).toBe(false);
+    });
+  });
 });

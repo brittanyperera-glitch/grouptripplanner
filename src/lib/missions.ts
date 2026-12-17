@@ -105,5 +105,8 @@ export function nextMove(me: Person, i: MissionInput): Move | null {
  */
 export const spyActive = (i: MissionInput): boolean => i.plan === null || missionFiles(i).some(f => f.id !== 'touchdown' && f.total > 0 && !f.complete);
 
-/** The game parts (levels, stamps, board): on whenever spy mode is, and kept on once a route exists, so finishing the last task does not switch the look. */
-export const gameOn = (i: MissionInput): boolean => i.plan !== null || spyActive(i);
+/**
+ * The game parts (levels, stamps, board): on once a route exists, so finishing the last task does not switch the look, and
+ * before it only while a file (flights included) has work open. Not spyActive: that is always true before a route.
+ */
+export const gameOn = (i: MissionInput): boolean => i.plan !== null || missionFiles(i).some(f => f.total > 0 && !f.complete);

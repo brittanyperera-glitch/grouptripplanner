@@ -237,9 +237,8 @@ describe('gameOn', () => {
     expect(gameOn(i)).toBe(true);
   });
 
-  // Changed deliberately (Brittany 2026-12-16): flights no longer decide it; with no route the mission is not done, so the game look is on.
-  it('with no route is true, flights in or not', () => {
-    expect(gameOn({ state: pins([]), plan: null, model: model([]) })).toBe(true);
+  it('with no route is false once every flight is in, and true while one is missing', () => {
+    expect(gameOn({ state: pins([]), plan: null, model: model([]) })).toBe(false);
     expect(gameOn({ state: pins([]), plan: null, model: model([], ['Antek']) })).toBe(true);
   });
 });

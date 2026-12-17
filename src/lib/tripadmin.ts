@@ -151,11 +151,16 @@ const jsonbBytes = (v: unknown): number => {
   }
   return new TextEncoder().encode(JSON.stringify(v) ?? 'null').length;
 };
-/** Whether my row can take this patch: anything within the reserve line, or anything that does not grow the row past the limit. */
+const KEPT = ['label', 'details', 'textAt', 'textBy', 'kind', 'createdAt', ...PRIVATE] as const;
+// An untick or a tombstone: nothing set but done, its times and removed, so it only ever clears something.
+const clears = (prev: AdminEntry | undefined, e: AdminEntry): boolean =>
+  !e.done && (e.removed === true || KEPT.every(k => e[k] === prev?.[k]));
+/** Whether my row can take this patch: anything within the reserve line; up to the hard limit, a patch that shrinks the row or only unticks and removes. */
 export function rowFits(state: AppState, me: Player, patch: AdminItems): boolean {
   const before = state.tripAdmin?.[me]?.items ?? {};
   const after = jsonbBytes(mergeAdminItems(before, patch));
-  return after <= ROW_MAX_BYTES - ROW_RESERVE || (after <= ROW_MAX_BYTES && after <= jsonbBytes(before));
+  if (after <= ROW_MAX_BYTES - ROW_RESERVE) return true;
+  return after <= ROW_MAX_BYTES && (after <= jsonbBytes(before) || Object.entries(patch).every(([id, e]) => clears(before[id], e)));
 }
 
 /** The bookings nobody has ticked yet. Needs the locked plan: without one there is nothing to book. */
