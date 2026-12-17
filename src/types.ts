@@ -201,7 +201,8 @@ export interface PlaceSuggestion {
 export interface StayRank { first?: string; second?: string }
 // Travel Bingo: 3x3, private to the owner (UI only: one shared password means rows are readable by key holders).
 export interface BingoSquare { text: string; about?: Person; ticked: boolean }
-export interface BingoCard { id: string; title: string; squares: BingoSquare[]; createdAt: string }
+/** locked: when its maker locked the predictions in (Brittany 2026-12-17). Cards saved before then have none and stay editable. */
+export interface BingoCard { id: string; title: string; squares: BingoSquare[]; createdAt: string; locked?: string }
 // One row per person: their quiz, lock-in, ranks and bingo cards.
 export interface CrewStays {
   name: Player; prefs: PrefAnswer[]; quizDone: boolean; locked: boolean;
