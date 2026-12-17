@@ -243,6 +243,44 @@ describe('Travel Bingo screen', () => {
     expect(within(container).queryByText('Brittany secret card')).toBeNull();
   });
 
+  it('Lock shows only once all nine squares are written, and asks before locking', async () => {
+    const eight = card(Array(9).fill(false)); eight.squares[8] = { text: '', ticked: false };
+    seedBingo('Brittany', [eight]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: /Wild guesses/ }));
+    expect(screen.queryByRole('button', { name: 'Lock card' })).toBeNull();
+    cleanup();
+    const other = card(Array(9).fill(true), { id: 'c2', title: 'Other card' });
+    seedBingo('Brittany', [card(Array(9).fill(false)), other]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: /Wild guesses/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Lock card' }));
+    expect(stored('Brittany')[0].locked).toBeUndefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(stored('Brittany')[0].locked).toBeUndefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Lock card' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, lock it' }));
+    await waitFor(() => expect(typeof stored('Brittany')[0].locked).toBe('string'));
+    expect(Date.parse(stored('Brittany')[0].locked!)).not.toBeNaN();
+    expect(screen.getByText(/^Locked \d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2}$/)).toBeTruthy();
+    expect(stored('Brittany')[0].squares.map(s => s.text)).toEqual(card(Array(9).fill(false)).squares.map(s => s.text));
+    expect(stored('Brittany')[1]).toEqual(other);
+  });
+
+  it('a locked card cannot be edited or renamed, but its squares still tick', async () => {
+    // 03:12 UTC is 08:42 in Sri Lanka, where the trip runs.
+    seedBingo('Brittany', [card(Array(9).fill(false), { locked: '2026-12-17T03:12:00Z' }), card(Array(9).fill(false), { id: 'c2', title: 'Other card' })]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: /Wild guesses/ }));
+    expect(screen.queryByRole('button', { name: /^Edit square/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rename card' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lock card' })).toBeNull();
+    expect(screen.getByText('Locked 17 Dec, 08:42')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Guess 1, not ticked' }));
+    await waitFor(() => expect(stored('Brittany')[0].squares[0].ticked).toBe(true));
+    expect(stored('Brittany')[0].locked).toBe('2026-12-17T03:12:00Z');
+  });
+
   it('shows the lock line', async () => {
     mount();
     // Changed deliberately (Brittany 2026-10-16): the old line claimed more than the data guarantees.
