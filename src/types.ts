@@ -60,9 +60,13 @@ export type ChoiceKind = 'tier' | 'rerank' | 'knockout' | 'days' | 'pace' | 'sug
 // ref is the item id (tier), the fork id (knockout), the area (suggest) or null.
 export interface ChoiceInput { name: Player; kind: ChoiceKind; ref: string | null; value: unknown }
 export interface ChoiceEntry extends ChoiceInput { id: string; at: string }
-// Trip admin: one row per person, a map of item id to that person's entry. The group sees `done`; price, ref and note are
-// private to the owner in the UI only (one shared trip password means the rows are readable by any key holder).
-export interface AdminEntry { done: boolean; doneAt?: string; price?: string; ref?: string; note?: string }
+// Trip admin: one row per person, a map of item id to that person's entry. price, ref and note are private to the owner in the
+// UI only (one shared trip password means the rows are readable by any key holder). The rest is the writer's part of the crew's
+// shared record: the tick (`at`) and the text (`textAt`) are each the latest of their kind across all rows (lib/tripadmin.ts).
+export interface AdminEntry {
+  done: boolean; doneAt?: string; price?: string; ref?: string; note?: string;
+  at?: string; tickedBy?: Player; label?: string; details?: string; textAt?: string; textBy?: Player; removed?: boolean; createdAt?: string; kind?: 'todo';
+}
 export type AdminItems = Record<string, AdminEntry>;
 export interface TripAdminRow { name: Player; items: AdminItems; updatedAt: string }
 export type TripAdminState = Partial<Record<Player, TripAdminRow>>;

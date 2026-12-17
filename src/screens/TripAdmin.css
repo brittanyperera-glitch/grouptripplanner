@@ -63,3 +63,6 @@ button.ta-owner { cursor: pointer; min-height: 44px; }
 .ta-spy .ta-more, .ta-spy .ta-cal, .ta-spy .ta-saved { color: var(--s-dim); }
 .ta-spy .ta-saved { font-family: var(--s-mono); font-size: var(--fs-xs); }
 .ta-spy .ta-owner { color: var(--s-ink); }
+.ta-details { color: var(--ink); white-space: pre-wrap; }
+.ta-spy .ta-details { color: var(--s-ink); }
+.ta-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }

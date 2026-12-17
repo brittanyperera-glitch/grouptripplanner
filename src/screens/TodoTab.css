@@ -1,2 +1,8 @@
 /* Classes lead with todo-, so no rule here leads with a class another stylesheet defines. */
 .todo-fun { min-height: 44px; text-align: left; }
+.todo-name { all: unset; cursor: pointer; overflow-wrap: anywhere; }
+.todo-name:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.todo-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.todo-add-field { flex: 1 1 180px; }
+.todo-add > button { min-height: 44px; }
+.todo-add-msg { flex-basis: 100%; margin: 0; }

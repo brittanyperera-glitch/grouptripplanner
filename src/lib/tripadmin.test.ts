@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import catalogue from '../data/catalogue.json';
 import { AREAS } from '../types';
 import type { AppState, Fallen, Item, Plan, PlaceSuggestion } from '../types';
-import { ADMIN_IDS, adminChecklist, adminOutstanding, BOOK_IDS, claimIsFresh, doneBy, stayItemId, toggleDone, visibleEntry, withDetails } from './tripadmin';
+import { ADMIN_IDS, adminChecklist, adminOutstanding, boardRecord, boardRemove, boardText, boardTick, BOOK_IDS, claimIsFresh, detailsDraft, doneBy, generalItems, newTodo, ownPrivate, rowFits, stayItemId, toggleDone, visibleEntry, withDetails } from './tripadmin';
 
 const day = (n: number, area: Plan['days'][number]['area']) => ({ n, area, entries: [], spare: 0, rainSlack: false });
 const plan = (chosen: string[]): Plan => ({
@@ -156,5 +156,180 @@ describe('no money in what the checklist says', () => {
     const all = adminChecklist(withStay(), 'Alex', plan(ids));
     expect(all.length).toBe(ids.length + 1);
     for (const d of all) for (const text of [d.label, d.hint]) expect(text).not.toMatch(/£|\bLKR\b|\bUSD\b|\$\d|\brs\.?\s?\d|cost|price/i);
+  });
+});
+
+// Brittany 2026-12-16: "bookings should be us editable and us checkboxable with added details. same with stays. and have a general addable to do list".
+describe('the shared board: one record per item, the latest write across everyone\'s rows wins', () => {
+  type Row = Record<string, Parameters<typeof toggleDone>[0]>;
+  const rows = (r: Partial<Record<'Brittany' | 'Alex' | 'Lazza' | 'Saulie', Row>>): AppState['tripAdmin'] =>
+    Object.fromEntries(Object.entries(r).map(([name, items]) => [name, { name, updatedAt: 't', items }])) as AppState['tripAdmin'];
+  // Applies a write the way the store does: the item replaces that person's entry whole.
+  const write = (s: AppState, who: 'Brittany' | 'Alex' | 'Lazza' | 'Saulie', id: string, e: NonNullable<Row[string]>): AppState =>
+    ({ ...s, tripAdmin: { ...s.tripAdmin, [who]: { name: who, updatedAt: 't', items: { ...s.tripAdmin?.[who]?.items, [id]: e } } } });
+  const T1 = '2026-12-16T09:00:00.000Z', T2 = '2026-12-16T10:00:00.000Z', T3 = '2026-12-16T11:00:00.000Z';
+
+  it('anyone ticks a booking, claimed or not, and it counts for everyone', () => {
+    const s = write(base(), 'Lazza', 'book:train', boardTick(base(), 'Lazza', 'book:train', true, T1));
+    expect(doneBy(s, 'book:train')).toEqual(['Lazza']);
+    expect(adminOutstanding('Alex', s, plan(['train']))).toEqual([]);
+  });
+
+  it('an untick by someone else, written later, wins over the tick in another row; a later tick wins again', () => {
+    let s = write(base(), 'Alex', 'book:train', boardTick(base(), 'Alex', 'book:train', true, T1));
+    s = write(s, 'Lazza', 'book:train', boardTick(s, 'Lazza', 'book:train', false, T2));
+    expect(doneBy(s, 'book:train')).toEqual([]);
+    expect(s.tripAdmin?.Alex?.items['book:train']?.done).toBe(true);
+    s = write(s, 'Saulie', 'book:train', boardTick(s, 'Saulie', 'book:train', true, T3));
+    expect(doneBy(s, 'book:train')).toEqual(['Saulie']);
+  });
+
+  it('a rename and details written by one person are what everyone reads, and keep the tick and who ticked', () => {
+    let s = write(base(), 'Alex', 'book:train', boardTick(base(), 'Alex', 'book:train', true, T1));
+    s = write(s, 'Lazza', 'book:train', boardText(s, 'Lazza', 'book:train', { label: ' Early train ', details: 'Seats 12 to 16, carriage B' }, T2));
+    expect(boardRecord(s, 'book:train')?.entry).toMatchObject({ label: 'Early train', details: 'Seats 12 to 16, carriage B', done: true });
+    expect(doneBy(s, 'book:train')).toEqual(['Alex']);
+    const long = boardText(s, 'Alex', 'book:train', { label: 'x'.repeat(500), details: 'y'.repeat(500) }, T3);
+    expect([long.label?.length, long.details?.length]).toEqual([120, 300]);
+  });
+
+  it('a legacy tick still counts and keeps its ticker after someone else edits the details', () => {
+    let s = base({ tripAdmin: rows({ Brittany: { 'book:train': { done: true, doneAt: '2026-11-01T08:00' } } }) });
+    expect(doneBy(s, 'book:train')).toEqual(['Brittany']);
+    s = write(s, 'Lazza', 'book:train', boardText(s, 'Lazza', 'book:train', { label: '', details: 'Seats 12 to 16' }, T2));
+    expect(doneBy(s, 'book:train')).toEqual(['Brittany']);
+    // Two legacy ticks with no time at all: the item is still done.
+    expect(doneBy(base({ tripAdmin: rows({ Alex: { 'book:crab': { done: false } }, Saulie: { 'book:crab': { done: true } } }) }), 'book:crab')).toEqual(['Saulie']);
+  });
+
+  // Changed deliberately (Brittany 2026-12-16, review): a private note is never put into the shared Details box; its owner sees it read-only.
+  it('a legacy private note stays in its owner\'s row, is shown only to its owner, never prefills shared details, and never leaks into the shared record', () => {
+    let s = base({ tripAdmin: rows({ Alex: { 'book:train': { done: true, doneAt: '2026-11-01T08:00', note: 'window seat', price: 'GBP 9' } } }) });
+    expect(detailsDraft(s, 'Alex', 'book:train')).toBe('');
+    expect(detailsDraft(s, 'Lazza', 'book:train')).toBe('');
+    expect(ownPrivate(s, 'Alex', 'book:train')).toEqual(['window seat', 'GBP 9']);
+    expect(ownPrivate(s, 'Lazza', 'book:train')).toEqual([]);
+    expect(boardRecord(s, 'book:train')?.entry).not.toHaveProperty('note');
+    s = write(s, 'Alex', 'book:train', boardText(s, 'Alex', 'book:train', { label: '', details: 'Carriage B' }, T2));
+    expect(s.tripAdmin?.Alex?.items['book:train']).toMatchObject({ note: 'window seat', price: 'GBP 9', details: 'Carriage B', done: true });
+    expect(detailsDraft(s, 'Alex', 'book:train')).toBe('Carriage B');
+    expect(ownPrivate(s, 'Alex', 'book:train')).toEqual(['window seat', 'GBP 9']);
+    const copied = boardTick(s, 'Lazza', 'book:train', false, T3);
+    expect(copied).not.toHaveProperty('note');
+    expect(copied).not.toHaveProperty('price');
+  });
+
+  // Changed deliberately (Brittany 2026-12-16, review): a new to do stamps its name with textAt, and Remove leaves only a small tombstone in the remover's row.
+  it('a general to do is added, ticked by another person, and removed with a tombstone that keeps other rows intact', () => {
+    expect(newTodo('   ', T1, 'Alex')).toBeNull();
+    const a = newTodo(' Buy sim cards ', T1, 'Alex')!;
+    const b = newTodo('Book airport taxi', T2, 'Lazza')!;
+    expect(a.id).toMatch(/^todo:./);
+    expect(a.id).not.toBe(b.id);
+    expect(a.entry).toMatchObject({ kind: 'todo', label: 'Buy sim cards', createdAt: T1, textAt: T1, textBy: 'Alex', done: false });
+    let s = write(write(base(), 'Lazza', b.id, b.entry), 'Alex', a.id, a.entry);
+    expect(generalItems(s).map(g => g.entry.label)).toEqual(['Buy sim cards', 'Book airport taxi']);
+    s = write(s, 'Saulie', a.id, boardTick(s, 'Saulie', a.id, true, T2));
+    expect(generalItems(s)[0]).toMatchObject({ id: a.id, entry: { done: true, label: 'Buy sim cards' } });
+    expect(doneBy(s, a.id)).toEqual(['Saulie']);
+    s = write(s, 'Brittany', a.id, boardRemove(s, 'Brittany', a.id, T3));
+    expect(generalItems(s).map(g => g.entry.label)).toEqual(['Book airport taxi']);
+    expect(s.tripAdmin?.Alex?.items[a.id]).toBeDefined();
+    expect(s.tripAdmin?.Brittany?.items[a.id]).toEqual({ done: false, removed: true });
+  });
+
+  it('the stay-fall rule holds on the shared record: a tick from before the fall does not count, even after a later details edit', () => {
+    const stays = { crew: {}, suggestions: [stay], admin: { pins: [{ area: 'Ella' as const, suggestionId: 's1', at: '2026-11-03T09:00' }], scouts: {}, closed: [], fallen: [{ id: 's0', area: 'Ella' as const, at: '2026-11-02T10:00' }] } };
+    let s = base({ stays, tripAdmin: rows({ Alex: { 'stay:Ella': { done: true, doneAt: '2026-11-01T08:00' } } }) });
+    expect(doneBy(s, 'stay:Ella')).toEqual([]);
+    s = write(s, 'Lazza', 'stay:Ella', boardText(s, 'Lazza', 'stay:Ella', { label: '', details: 'Check in after 2' }, T2));
+    expect(doneBy(s, 'stay:Ella')).toEqual([]);
+    s = write(s, 'Lazza', 'stay:Ella', boardTick(s, 'Lazza', 'stay:Ella', true, T3));
+    expect(doneBy(s, 'stay:Ella')).toEqual(['Lazza']);
+  });
+
+  it('a write that would push a row past the 20000 byte table limit is refused', () => {
+    const s = base({ tripAdmin: rows({ Alex: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`todo:${i}`, { done: false, kind: 'todo' as const, label: 'x'.repeat(120), details: 'y'.repeat(200), createdAt: T1, at: T1 }])) }) });
+    expect(rowFits(s, 'Alex', { 'todo:new': newTodo('One more', T2, 'Alex')!.entry })).toBe(true);
+    const big = { done: false, kind: 'todo' as const, label: 'x'.repeat(120), details: 'y'.repeat(300), createdAt: T1, at: T1 };
+    const full = base({ tripAdmin: rows({ Alex: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`todo:${i}`, big])) }) });
+    expect(rowFits(full, 'Alex', { 'todo:new': big })).toBe(false);
+    expect(rowFits(full, 'Lazza', { 'todo:new': big })).toBe(true);
+  });
+});
+
+// Review 2026-12-17 of Brittany's 2026-12-16 board: the tick and the text are each the latest write on their own, a private
+// note is never shared, and a removal frees space.
+describe('the shared board after review', () => {
+  type Who = 'Brittany' | 'Alex' | 'Lazza' | 'Saulie';
+  const write = (s: AppState, who: Who, id: string, e: Parameters<typeof toggleDone>[0] & object): AppState =>
+    ({ ...s, tripAdmin: { ...s.tripAdmin, [who]: { name: who, updatedAt: 't', items: { ...s.tripAdmin?.[who]?.items, [id]: e } } } });
+  const T0 = '2026-12-17T11:00:00.000Z', T1 = '2026-12-17T12:00:00.000Z', T2 = '2026-12-17T12:00:05.000Z';
+
+  it('B1: details saved by someone who has not seen a newer tick keep that tick', () => {
+    const stale = base();
+    let s = write(base(), 'Saulie', 'book:train', boardTick(base(), 'Saulie', 'book:train', true, T1));
+    s = write(s, 'Alex', 'book:train', boardText(stale, 'Alex', 'book:train', { label: '', details: 'Carriage B' }, T2));
+    expect(doneBy(s, 'book:train')).toEqual(['Saulie']);
+    expect(boardRecord(s, 'book:train')?.entry.details).toBe('Carriage B');
+  });
+
+  it('B1: a tick by someone who has not seen a newer rename keeps that rename', () => {
+    let s = write(base(), 'Alex', 'book:train', boardText(base(), 'Alex', 'book:train', { label: 'Early train', details: 'Carriage B' }, T1));
+    const stale = base();
+    s = write(s, 'Saulie', 'book:train', boardTick(stale, 'Saulie', 'book:train', true, T2));
+    expect(boardRecord(s, 'book:train')?.entry).toMatchObject({ label: 'Early train', details: 'Carriage B', done: true });
+    // and a tick written later by me does not roll back my own older text, nor carry someone else's text into my row
+    s = write(s, 'Lazza', 'book:train', boardTick(s, 'Lazza', 'book:train', false, '2026-12-17T12:01:00.000Z'));
+    expect(boardRecord(s, 'book:train')?.entry).toMatchObject({ label: 'Early train', done: false });
+    expect(s.tripAdmin?.Lazza?.items['book:train']).not.toHaveProperty('label');
+  });
+
+  it('C1: on a row at the size limit, Remove and untick are allowed, removing frees space, and a tick is refused', () => {
+    const big = { done: true, doneAt: T0, at: T0, tickedBy: 'Alex' as const, kind: 'todo' as const, label: 'x'.repeat(120), details: 'y'.repeat(300), textAt: T0, textBy: 'Alex' as const, createdAt: T0 };
+    const items = Object.fromEntries(Array.from({ length: 29 }, (_, i) => [`todo:${i}`, big]));
+    const full = base({ tripAdmin: { Alex: { name: 'Alex', updatedAt: 't', items: { ...items, 'book:train': { done: false } } } } });
+    expect(rowFits(full, 'Alex', {})).toBe(true);
+    const tick = { 'book:train': boardTick(full, 'Alex', 'book:train', true, T1) };
+    expect(rowFits(full, 'Alex', tick)).toBe(false);
+    const untick = { 'todo:1': boardTick(full, 'Alex', 'todo:1', false, T1) };
+    expect(rowFits(full, 'Alex', untick)).toBe(true);
+    const removal = { 'todo:2': boardRemove(full, 'Alex', 'todo:2', T1) };
+    expect(rowFits(full, 'Alex', removal)).toBe(true);
+    expect(rowFits(write(full, 'Alex', 'todo:2', removal['todo:2']), 'Alex', tick)).toBe(true);
+  });
+
+  // Review 2026-12-17: unticking or removing someone else's item adds a key to my row, and must still fit up to the hard limit.
+  describe('on my row at about 19500 bytes', () => {
+    const big = { done: true, doneAt: T0, at: T0, tickedBy: 'Alex' as const, kind: 'todo' as const, label: 'x'.repeat(120), details: 'y'.repeat(300), textAt: T0, textBy: 'Alex' as const, createdAt: T0 };
+    const mine = { ...Object.fromEntries(Array.from({ length: 28 }, (_, i) => [`todo:${i}`, big])), 'book:pad': { done: false, note: 'z'.repeat(480) } };
+    let near = base({ tripAdmin: { Alex: { name: 'Alex', updatedAt: 't', items: mine } } });
+    near = write(near, 'Lazza', 'todo:lazza', { done: false, kind: 'todo', label: 'Buy sim cards', createdAt: T0, textAt: T0, textBy: 'Lazza' });
+    near = write(near, 'Saulie', 'book:train', boardTick(near, 'Saulie', 'book:train', true, T0));
+
+    it('a tick or a new to do of my own is refused', () => {
+      expect(rowFits(near, 'Alex', {})).toBe(true);
+      expect(rowFits(near, 'Alex', { 'book:sigiriya': boardTick(near, 'Alex', 'book:sigiriya', true, T1) })).toBe(false);
+      const t = newTodo('One more', T1, 'Alex')!;
+      expect(rowFits(near, 'Alex', { [t.id]: t.entry })).toBe(false);
+    });
+
+    it('removeOthers: removing Lazza\'s to do fits, and hides it', () => {
+      const patch = { 'todo:lazza': boardRemove(near, 'Alex', 'todo:lazza', T1) };
+      expect(rowFits(near, 'Alex', patch)).toBe(true);
+      expect(generalItems(write(near, 'Alex', 'todo:lazza', patch['todo:lazza'])).map(g => g.id)).not.toContain('todo:lazza');
+    });
+
+    it('untickOthers: unticking Saulie\'s tick fits, and unticks it', () => {
+      const patch = { 'book:train': boardTick(near, 'Alex', 'book:train', false, T1) };
+      expect(rowFits(near, 'Alex', patch)).toBe(true);
+      expect(doneBy(write(near, 'Alex', 'book:train', patch['book:train']), 'book:train')).toEqual([]);
+    });
+
+    it('a text write dressed as an untick, or anything past 20000 bytes, is still refused', () => {
+      expect(rowFits(near, 'Alex', { 'book:train': { ...boardTick(near, 'Alex', 'book:train', false, T1), details: 'd'.repeat(300) } })).toBe(false);
+      const over = { 'todo:a': { done: false, removed: true, label: 'l'.repeat(500) } };
+      expect(rowFits(near, 'Alex', over)).toBe(false);
+    });
   });
 });

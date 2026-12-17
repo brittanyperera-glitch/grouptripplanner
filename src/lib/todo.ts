@@ -1,5 +1,5 @@
 import type { Person } from '../types';
-import { bookable, bookingRank, owedFlights, stayAreas } from './missions';
+import { bookable, bookingRank, stayAreas } from './missions';
 import type { MissionId, MissionInput } from './missions';
 import { isAdmin } from './override';
 import { outcome, rankedBy, stayCtx, stayStatus } from './stayflow';
@@ -9,7 +9,7 @@ export const SUB_IDS = ['stays', 'bookings', 'flights', 'organiser', 'crew-stats
 export type SubId = (typeof SUB_IDS)[number];
 export type Open = { sub: SubId; target?: string } | { overlay: 'quiz' | 'bingo' | 'awards' } | { tab: ReleasedTab };
 export interface Task {
-  id: string; kind: 'booking' | 'stay' | 'flights' | 'ideas' | 'bingo' | 'awards';
+  id: string; kind: 'booking' | 'stay' | 'ideas' | 'bingo' | 'awards';
   file?: MissionId; label: string; owed: boolean; deadline?: string; open: Open;
 }
 interface Extra { bingoMade: boolean; awardsUnseen: boolean; ideasPending: number }
@@ -31,7 +31,7 @@ function staysTasks(me: Person, i: MissionInput): Task[] {
   });
 }
 
-/** One person's tasks, owed ones first in the order bookings, stays step, scout duty, flights, ideas; then the fun ones, never owed. */
+/** One person's tasks, owed ones first in the order bookings, stays step, scout duty, ideas; then the fun ones, never owed. Flights are off To do (Brittany 2026-12-16). */
 export function tasksFor(me: Person, i: MissionInput, extra: Extra): Task[] {
   const mine = i.model.bookings.filter(b => bookable(b) && b.owner === me);
   const free = i.model.bookings.filter(b => bookable(b) && b.owner === null).sort((a, b) => (bookingRank(a, me) < bookingRank(b, me) ? -1 : 1))[0];
@@ -42,15 +42,13 @@ export function tasksFor(me: Person, i: MissionInput, extra: Extra): Task[] {
   const scout = stayAreas(i).filter(a => a.scout === me && a.duty).map((a): Task => ({
     id: `scout:${a.area}`, kind: 'stay', file: 'stays', label: `Find ${a.what} for ${a.area}`, owed: true, open: { sub: 'stays', target: a.area },
   }));
-  const flights: Task[] = owedFlights(i).includes(me)
-    ? [{ id: 'flights', kind: 'flights', file: 'touchdown', label: 'Add your flights', owed: true, open: { sub: 'flights' } }] : [];
   const ideas: Task[] = isAdmin(me) && extra.ideasPending > 0
     ? [{ id: 'ideas', kind: 'ideas', label: `Ideas waiting (${extra.ideasPending})`, owed: true, open: { sub: 'organiser', target: 'ideas' } }] : [];
   const fun: Task[] = [
     ...(extra.bingoMade ? [] : [{ id: 'bingo', kind: 'bingo' as const, label: 'Make your travel bingo card', owed: false, open: { tab: 'Bingo' as const } }]),
     ...(extra.awardsUnseen ? [{ id: 'awards', kind: 'awards' as const, label: 'See the group awards', owed: false, open: { overlay: 'awards' as const } }] : []),
   ];
-  return [...bookings, ...staysTasks(me, i), ...scout, ...flights, ...ideas, ...fun];
+  return [...bookings, ...staysTasks(me, i), ...scout, ...ideas, ...fun];
 }
 
 export const nextTask = (t: Task[]): Task | null => t.find(x => x.owed) ?? null;

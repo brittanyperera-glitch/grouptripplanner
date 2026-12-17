@@ -94,7 +94,8 @@ const BEFORE = {
     Brittany: ['booking:book:safari', 'stay:vote:Kandy and Knuckles', 'scout:Hill country', 'bingo (fun)'],
     Alex: ['booking:book:safari', 'bingo (fun)'],
     Antek: ['booking:book:safari', 'bingo (fun)'],
-    Lazza: ['booking:book:safari', 'stay:rank', 'scout:South coast', 'flights', 'bingo (fun)'],
+    // Changed deliberately (Brittany 2026-12-16): flights are off To do, so Lazza's flights task is gone.
+    Lazza: ['booking:book:safari', 'stay:rank', 'scout:South coast', 'bingo (fun)'],
     Saulie: ['booking:book:train', 'booking:book:safari', 'stay:vote:Kandy and Knuckles', 'bingo (fun)'],
   },
 };
