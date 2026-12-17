@@ -7,7 +7,7 @@ import { friendStats } from '../lib/friendship';
 import { outstanding } from '../lib/outstanding';
 import { tierOf } from '../lib/ranking';
 import { useApp } from '../state';
-import { isGuest, PEOPLE } from '../types';
+import { FOUNDERS, isGuest } from '../types';
 import { allSubmitted } from '../lib/group';
 import type { GroupResult } from '../types';
 import Everyone from './Everyone';
@@ -46,7 +46,7 @@ export default function GroupHub({ group, view, onView, onFinalize }: { group: G
   const { open, mine, others } = outstanding(group, state.votes, me);
   const stats = !isGuest(me) && allSubmitted(state.responses);
   const twin = me && !isGuest(me) ? friendStats(state.responses, me).twin : null;
-  const withMust = items.filter(i => PEOPLE.some(p => { const r = state.responses[p]; return r && tierOf(r.ranking, i.id) === 'must'; })).length;
+  const withMust = items.filter(i => FOUNDERS.some(p => { const r = state.responses[p]; return r && tierOf(r.ranking, i.id) === 'must'; })).length;
   const [pulse, setPulse] = useState(false);
 
   // One buzz when the hub opens, then a nudge every few seconds while I still owe a vote.

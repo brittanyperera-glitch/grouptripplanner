@@ -16,7 +16,8 @@ const row = (name: Person, done: boolean, prefs: PrefAnswer[] = []): CrewStays =
   ({ name, prefs, quizDone: done, locked: false, ranks: {}, bingo: [], updatedAt: '' });
 
 // Hand-written answers, counted by eye below.
-const answers: Record<Person, PrefAnswer[]> = {
+// Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. He has no answers here.
+const answers: Partial<Record<Person, PrefAnswer[]>> = {
   Brittany: [pref('stayType', { hostel: 'happy', hotel: 'happy' }), pref('rooms', { dorm: 'noway' }), pref('budget', { '35to55': 'happy' }), pref('nos', { dorm: 'noway' })],
   Alex: [pref('stayType', { hostel: 'happy', villa: 'noway' }), pref('rooms', { dorm: 'happy', private: 'happy' }), pref('budget', { '35to55': 'happy' })],
   Antek: [pref('stayType', { hostel: 'noway' }), pref('rooms', { private: 'happy' }), pref('budget', { under10: 'happy' }), pref('nos', { dorm: 'noway', noac: 'noway' })],

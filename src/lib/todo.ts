@@ -18,6 +18,7 @@ interface Extra { bingoMade: boolean; awardsUnseen: boolean; ideasPending: numbe
 function staysTasks(me: Person, i: MissionInput): Task[] {
   if (!i.plan || stayAreas(i).every(a => a.decided)) return [];
   const ctx = stayCtx(i.state, me, i.plan);
+  if (!ctx.participants.includes(me)) return [];
   const st = stayStatus(ctx);
   const stay = (id: string, label: string, open: Open): Task => ({ id: `stay:${id}`, kind: 'stay', file: 'stays', label, owed: true, open });
   if (!st.quizDone) return [stay('quiz', 'Do your travel profile', { overlay: 'quiz' })];

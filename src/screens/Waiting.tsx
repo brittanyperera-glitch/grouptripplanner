@@ -3,7 +3,7 @@ import { useOpenGuide } from '../components/GuideNav';
 import TukTuk from '../components/TukTuk';
 import { useApp } from '../state';
 import { isLocal } from '../store';
-import { emptyRanking, PEOPLE } from '../types';
+import { emptyRanking, FOUNDERS } from '../types';
 import type { Pace, Person, Ranking } from '../types';
 
 const SAMPLE_DAYS: { days: number; flex: boolean }[] = [
@@ -24,11 +24,11 @@ function sampleRanking(ids: string[], slot: number): Ranking {
 export default function Waiting() {
   const { state, me, store, items } = useApp();
   const openGuide = useOpenGuide();
-  const done = PEOPLE.filter(p => state.responses[p]?.submitted);
+  const done = FOUNDERS.filter(p => state.responses[p]?.submitted);
 
   const fill = () => {
     const ids = items.map(i => i.id);
-    const todo = PEOPLE.filter((p): p is Person => p !== me && !state.responses[p]?.submitted);
+    const todo = FOUNDERS.filter((p): p is Person => p !== me && !state.responses[p]?.submitted);
     todo.forEach((p, slot) => {
       const ranking = sampleRanking(ids, slot);
       const { days, flex } = SAMPLE_DAYS[slot % SAMPLE_DAYS.length];
@@ -40,11 +40,11 @@ export default function Waiting() {
   return (
     <section className="body" aria-label="Waiting for the group">
       <BigState headline="Waiting on the crew." sub="The group plan opens when all five have submitted. Go and chase them."
-        crew={{ label: 'Who has submitted', done: p => done.includes(p), doneLabel: 'Submitted', waitLabel: 'not yet', caption: `${done.length} of ${PEOPLE.length} done` }}
+        crew={{ label: 'Who has submitted', done: p => done.includes(p), doneLabel: 'Submitted', waitLabel: 'not yet', caption: `${done.length} of ${FOUNDERS.length} done` }}
         action={openGuide ? { label: 'Open the guide', onClick: openGuide } : undefined}>
         {/* The tuk-tuk idles at the group's progress, waiting on the rest. */}
         <div aria-hidden="true" className="bs-road">
-          <span style={{ position: 'absolute', bottom: -2, left: `calc(${done.length / PEOPLE.length} * (100% - 46px))`, transition: 'left var(--dur-slow) var(--ease)' }}>
+          <span style={{ position: 'absolute', bottom: -2, left: `calc(${done.length / FOUNDERS.length} * (100% - 46px))`, transition: 'left var(--dur-slow) var(--ease)' }}>
             <TukTuk width={46} idle />
           </span>
         </div>

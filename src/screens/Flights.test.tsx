@@ -291,7 +291,8 @@ describe('Flights first (audit 11)', () => {
     const { container } = render(<Flights {...props('Alex')} travellers={late} startDate="2026-12-07" />);
     await user.click(screen.getByText(/^Everyone else/, { selector: 'summary' }));
     expect((container.querySelector('details.ff-fold') as HTMLDetailsElement).open).toBe(true);
-    expect(within(screen.getByRole('list', { name: 'Everyone else' })).getAllByRole('listitem')).toHaveLength(4);
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The fold holds the other five.
+    expect(within(screen.getByRole('list', { name: 'Everyone else' })).getAllByRole('listitem')).toHaveLength(5);
     expect(within(screen.getByRole('listitem', { name: 'Antek' })).getByText(/lands on/)).toBeInTheDocument();
   });
 

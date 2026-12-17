@@ -10,7 +10,7 @@ import { groupByLoser, REGION_FORK, type KoEntry } from '../lib/koGroups';
 import { outstanding } from '../lib/outstanding';
 import { score, tierOf } from '../lib/ranking';
 import { useApp } from '../state';
-import { PEOPLE } from '../types';
+import { FOUNDERS } from '../types';
 import type { GroupResult, Item, Knockout, Person, Player } from '../types';
 import GenreVote, { genreOf } from './GenreVote';
 import './Knockouts.css';
@@ -23,8 +23,8 @@ export default function Knockouts({ group, noWait = false }: { group: GroupResul
   const { state, me, store, items } = useApp();
   const byId = Object.fromEntries(items.map(i => [i.id, i])) as Record<string, Item | undefined>;
   const nameOf = (id: string) => byId[id]?.name ?? id;
-  const liked = (id: string) => PEOPLE.some(p => { const r = state.responses[p]; const t = r ? tierOf(r.ranking, id) : null; return t === 'must' || t === 'keen'; });
-  const groupScore = (id: string) => PEOPLE.reduce((n, p) => { const r = state.responses[p]; return n + (r ? score(r.ranking, id) : 0); }, 0);
+  const liked = (id: string) => FOUNDERS.some(p => { const r = state.responses[p]; const t = r ? tierOf(r.ranking, id) : null; return t === 'must' || t === 'keen'; });
+  const groupScore = (id: string) => FOUNDERS.reduce((n, p) => { const r = state.responses[p]; return n + (r ? score(r.ranking, id) : 0); }, 0);
   // At most 2 names: items someone rated Must or Keen first (group score, then id), then "and N more".
   const ranked = (ids: string[]) => [...ids].sort((x, y) => Number(liked(y)) - Number(liked(x)) || groupScore(y) - groupScore(x) || (x < y ? -1 : 1));
   const names = (ids: string[]) => {
@@ -88,9 +88,9 @@ export default function Knockouts({ group, noWait = false }: { group: GroupResul
   const tally = (k: Knockout) => (
     <div className="tally">
       <span className="dots" aria-hidden="true">
-        {PEOPLE.map((p, i) => <span key={p} className={i < k.votes.a.length ? 'a' : i < k.votes.a.length + k.votes.b.length ? 'b' : ''} />)}
+        {FOUNDERS.map((p, i) => <span key={p} className={i < k.votes.a.length ? 'a' : i < k.votes.a.length + k.votes.b.length ? 'b' : ''} />)}
       </span>
-      <span className="sub">{k.votes.a.length + k.votes.b.length} of {PEOPLE.length} voted</span>
+      <span className="sub">{k.votes.a.length + k.votes.b.length} of {FOUNDERS.length} voted</span>
     </div>
   );
 
@@ -154,9 +154,9 @@ export default function Knockouts({ group, noWait = false }: { group: GroupResul
   const groupKey = (g: GroupEntry) => `kg:${g.loser}`;
   const groupSettled = (g: GroupEntry) => answered(g) && !g.members.some(m => fresh.has(m.forkId));
   const entrySettled = (e: KoEntry) => e.kind === 'group' ? groupSettled(e) : settled(e.k);
-  const heardIn = (g: GroupEntry): Person[] => PEOPLE.filter(p => g.members.some(m => m.votes.a.includes(p) || m.votes.b.includes(p)));
-  const swappers = (g: GroupEntry): Person[] => PEOPLE.filter(p => g.members.some(m => m.votes.a.includes(p)));
-  const keepers = (g: GroupEntry): Person[] => PEOPLE.filter(p => g.members.every(m => m.votes.b.includes(p)));
+  const heardIn = (g: GroupEntry): Person[] => FOUNDERS.filter(p => g.members.some(m => m.votes.a.includes(p) || m.votes.b.includes(p)));
+  const swappers = (g: GroupEntry): Person[] => FOUNDERS.filter(p => g.members.some(m => m.votes.a.includes(p)));
+  const keepers = (g: GroupEntry): Person[] => FOUNDERS.filter(p => g.members.every(m => m.votes.b.includes(p)));
 
   const costOf = (k: Knockout, loser: string) => {
     const rest = ranked(k.b.filter(id => id !== loser));
@@ -178,8 +178,8 @@ export default function Knockouts({ group, noWait = false }: { group: GroupResul
         <div key={groupKey(g)} role="group" aria-label={label} className="ko ko-done">
           <span className="ko-pick">You picked <b>{picked ? names(picked.a) : `Keep ${loserName}`}</b></span>
           <span className="ko-tally"><div className="tally">
-            <span className="dots" aria-hidden="true">{PEOPLE.map((p, i) => <span key={p} className={i < a ? 'a' : i < heard ? 'b' : ''} />)}</span>
-            <span className="sub">{heard} of {PEOPLE.length} voted</span>
+            <span className="dots" aria-hidden="true">{FOUNDERS.map((p, i) => <span key={p} className={i < a ? 'a' : i < heard ? 'b' : ''} />)}</span>
+            <span className="sub">{heard} of {FOUNDERS.length} voted</span>
           </div></span>
           <button type="button" className="ko-change" aria-expanded="false" onClick={() => setReopened(r => add(r, groupKey(g)))}>Change</button>
         </div>
@@ -242,10 +242,10 @@ export default function Knockouts({ group, noWait = false }: { group: GroupResul
       {group.knockouts.length > 0 && waiting === null && <div className="big display">Vote on these</div>}
       {waiting !== null
         ? <BigState headline="Votes are in." sub={`Waiting on votes to move onto the next knockout (${waiting} more needed).`}
-          crew={{ label: 'Who has voted on everything', done: p => !owing.includes(p), doneLabel: 'has voted', waitLabel: 'still to vote', caption: `${PEOPLE.filter(p => !owing.includes(p)).length} of ${PEOPLE.length} voted on everything` }} />
+          crew={{ label: 'Who has voted on everything', done: p => !owing.includes(p), doneLabel: 'has voted', waitLabel: 'still to vote', caption: `${FOUNDERS.filter(p => !owing.includes(p)).length} of ${FOUNDERS.length} voted on everything` }} />
         : group.knockouts.length > 0 && (
           <div className="sub">
-            {VOTES_TO_RESOLVE} of {PEOPLE.length} votes settle each one.
+            {VOTES_TO_RESOLVE} of {FOUNDERS.length} votes settle each one.
             {group.knockouts.some(k => k.forkId === REGION_FORK) && ' Head to heads on places come once North or South is settled.'}
           </div>
         )}

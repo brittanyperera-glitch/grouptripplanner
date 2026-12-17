@@ -38,8 +38,12 @@ export const PALETTE: Record<Player, [string, string]> = {
   Tuktuk: ['#2f6b3a', '#43895a'],
   Aunty: ['#a02a5c', '#c24478'],
   Groom: ['#7a1c28', '#9c2c3a'],
+  Robbie: ['#1d5a73', '#26768f'],
 };
 const FALLBACK: [string, string] = PALETTE.Brittany;
+
+/** A joke stat keeps its number (10000, -10); only its bar fill is held to the 0 to 10 scale. */
+export const statFill = (v: number): number => Math.min(10, Math.max(0, v)) / 10;
 
 export const tierOf = (v: number): Tier => (v >= 8 ? 'hi' : v >= 4 ? 'mid' : 'lo');
 
@@ -72,7 +76,7 @@ export function rarityOf(_stats: CardStat[]) {
 
 /** Everything the card shows, from the character select data. Stats with no label or a non-number are dropped, as on the select screen. */
 export function cardData(name: Player, no: number, total: number, card?: { title?: string; stats?: CardStat[]; trip?: CardStat[] }, friends?: CardFriends | null): CardData {
-  const stats = (card?.stats ?? []).filter(s => s.label && Number.isFinite(s.value)).map(s => ({ label: s.label, value: Math.max(0, s.value) }));
+  const stats = (card?.stats ?? []).filter(s => s.label && Number.isFinite(s.value)).map(s => ({ label: s.label, value: s.value }));
   const trip = (card?.trip ?? []).filter(s => s.label && Number.isFinite(s.value)).map(s => ({ label: s.label, value: Math.max(0, Math.round(s.value)) }));
   return { name, no, total, title: card?.title ?? '', stats, trip, heightCm: IMAGE_CM[name], kit: kitFor(name), ...rarityOf(stats), fact: (profile.facts as Record<string, string>)[name] ?? null,
     friends: friends && (friends.twin || friends.clash) ? friends : null };
@@ -258,7 +262,7 @@ export function drawCard(ctx: Ctx, d: CardData, art: HTMLImageElement | null, fr
       const by = row.y + (ROW_H - STAT_X.barH) / 2, { bar: bx, barW: bw, barH: bh } = STAT_X;
       ctx.save(); rrect(ctx, bx, by, bw, bh, bh / 2); ctx.clip();
       ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(bx, by, bw, bh);
-      ctx.fillStyle = over ? C.gold : col.fill[tierOf(s.value)]; ctx.fillRect(bx, by, (bw * Math.min(10, s.value)) / 10, bh);
+      ctx.fillStyle = over ? C.gold : col.fill[tierOf(s.value)]; ctx.fillRect(bx, by, bw * statFill(s.value), bh);
       ctx.fillStyle = col.plate;
       for (let k = 1; k < 10; k++) ctx.fillRect(bx + (bw * k) / 10 - 1.5, by, 3, bh);
       ctx.restore();

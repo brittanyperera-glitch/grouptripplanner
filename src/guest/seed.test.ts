@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import catalogue from '../data/catalogue.json';
 import legsData from '../data/legs.json';
 import { groupResult } from '../lib/group';
-import { GUESTS, PEOPLE, emptyRanking, type Item, type Leg, type Response } from '../types';
+import { FOUNDERS, GUESTS, emptyRanking, type Item, type Leg, type Response } from '../types';
 import { seedState } from './seed';
 
 const items = (catalogue as unknown as { items: Item[] }).items;
@@ -11,9 +11,10 @@ const legs = legsData as unknown as Leg[];
 describe('seedState', () => {
   it('has five submitted rows, one per person, with real item ids', () => {
     const s = seedState();
-    expect(Object.keys(s.responses).sort()).toEqual([...PEOPLE].sort());
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The demo crew stays the five; Robbie has no seeded row.
+    expect(Object.keys(s.responses).sort()).toEqual([...FOUNDERS].sort());
     const ids = new Set(items.map(i => i.id));
-    for (const p of PEOPLE) {
+    for (const p of FOUNDERS) {
       const r = s.responses[p]!;
       expect(r.submitted).toBe(true);
       for (const tier of Object.values(r.ranking)) for (const lvl of tier) for (const id of lvl) expect(ids.has(id)).toBe(true);

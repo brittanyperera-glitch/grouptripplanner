@@ -3,11 +3,12 @@ import catalogue from '../data/catalogue.json';
 import genres from '../data/genres.json';
 import legs from '../data/legs.json';
 import { seedState } from '../guest/seed';
-import { PEOPLE, type AppState, type Genre, type GroupResult, type Item, type Knockout, type Leg, type Pace, type Person, type Plan, type Player, type Response, type Suggestion, type Vote } from '../types';
+import { FOUNDERS, type AppState, type Genre, type GroupResult, type Item, type Knockout, type Leg, type Pace, type Person, type Plan, type Player, type Response, type Suggestion, type Vote } from '../types';
 import { groupResult, measuredOn, VOTES_TO_RESOLVE } from './group';
 import { plan } from './planner';
 import { KNOCKED_MUST, score, tierOf } from './ranking';
 import live from './__fixtures__/live-2026-10-16.json';
+// Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The vote engine (and this oracle copy of it) counts the five who voted (FOUNDERS).
 
 // Settled votes apply to a fixed point before open questions are measured (2026-10-16), so an open
 // question never offers to drop a place a result already knocked down.
@@ -99,13 +100,13 @@ function medianPace(paces: Pace[]): Pace {
 
 // genres: src/data/genres.json in the app; none means no same-type keep vote.
 function oldGroupResult(state: AppState, allItems: Item[], legs: Leg[], genres: Genre[] = []): GroupResult {
-  const rs = PEOPLE.map(p => state.responses[p]).filter((r): r is Response => !!r);
-  const open = PEOPLE.every(p => state.responses[p]?.submitted);
+  const rs = FOUNDERS.map(p => state.responses[p]).filter((r): r is Response => !!r);
+  const open = FOUNDERS.every(p => state.responses[p]?.submitted);
   const days = rs.length ? Math.min(...rs.map(daysOf)) : 9;
   const pace = medianPace(rs.flatMap(r => (r.pace === null ? [] : [r.pace])));
   if (!open) return { open, days, pace, base: null, knockouts: [], results: [], final: null, extras: [], knocked: [], finalized: [], locked: false };
 
-  const sealed = rs.length === PEOPLE.length && rs.every(r => r.final);
+  const sealed = rs.length === FOUNDERS.length && rs.every(r => r.final);
   // Late items never enter the rated stages, sealed or not, so the fifth Finalize list cannot change them (B1).
   const lateAll = allItems.filter(i => i.late === true);
   const items = lateAll.length ? allItems.filter(i => i.late !== true) : allItems;
@@ -135,7 +136,7 @@ function oldGroupResult(state: AppState, allItems: Item[], legs: Leg[], genres: 
   const tallyFor = (forkId: string) => {
     const latest = new Map<Player, 'a' | 'b'>();
     for (const v of state.votes) if (v.forkId === forkId) latest.set(v.name, v.choice);
-    const who = (side: 'a' | 'b') => PEOPLE.filter(p => latest.get(p) === side);
+    const who = (side: 'a' | 'b') => FOUNDERS.filter(p => latest.get(p) === side);
     return { a: who('a'), b: who('b') };
   };
   const contested = ids
@@ -225,7 +226,7 @@ function oldGroupResult(state: AppState, allItems: Item[], legs: Leg[], genres: 
     const tallyOf = (gid: string, id: string) => {
       const latest = new Map<Player, 'a' | 'b'>();
       for (const v of state.votes) if (v.forkId === `genre:${gid}:${id}`) latest.set(v.name, v.choice);
-      return { keep: PEOPLE.filter(p => latest.get(p) === 'a'), drop: PEOPLE.filter(p => latest.get(p) === 'b') };
+      return { keep: FOUNDERS.filter(p => latest.get(p) === 'a'), drop: FOUNDERS.filter(p => latest.get(p) === 'b') };
     };
     for (let settled = true; settled;) {
       settled = false;
@@ -242,11 +243,11 @@ function oldGroupResult(state: AppState, allItems: Item[], legs: Leg[], genres: 
           const { keep, drop } = tally[id];
           if (keep.length >= VOTES_TO_RESOLVE) return 'keep';
           if (drop.length >= VOTES_TO_RESOLVE) return 'drop';
-          return keep.length + drop.length === PEOPLE.length ? (keep.length >= drop.length ? 'keep' : 'drop') : null;
+          return keep.length + drop.length === FOUNDERS.length ? (keep.length >= drop.length ? 'keep' : 'drop') : null;
         };
         if (ask.some(id => verdict(id) === null)) {
           if (allFinal) continue;
-          const voters = PEOPLE.filter(p => ask.every(id => tally[id].keep.includes(p) || tally[id].drop.includes(p)));
+          const voters = FOUNDERS.filter(p => ask.every(id => tally[id].keep.includes(p) || tally[id].drop.includes(p)));
           open.push({ forkId, a: ask, b: already, votes: { a: voters, b: [] }, genre: { id: g.id, tally } });
           ask.forEach(id => claimed.add(id));
           continue;
@@ -347,7 +348,7 @@ function oldGroupResult(state: AppState, allItems: Item[], legs: Leg[], genres: 
     .map(id => ({ id, who: rs.flatMap(r => { const t = tierOf(r.ranking, id); return t === 'must' || t === 'keen' ? [{ name: r.name, tier: t }] : []; }) }))
     .filter(e => e.who.length > 0)
     .sort((x, y) => scores[y.id] - scores[x.id] || (x.id < y.id ? -1 : 1));
-  const out: GroupResult = { open, days, pace, base: baseP, knockouts, results, final, extras, knocked: [...knocked].sort(), finalized, locked: finalized.length === PEOPLE.length, ...(held ? { held } : {}) };
+  const out: GroupResult = { open, days, pace, base: baseP, knockouts, results, final, extras, knocked: [...knocked].sort(), finalized, locked: finalized.length === FOUNDERS.length, ...(held ? { held } : {}) };
   oldMeasuredOn.set(out, P); // probe
   return out;
 }
@@ -426,7 +427,7 @@ function history(seed: number, t: Tally) {
   const fromLive = seed % 2 === 0;
   const s = fromLive ? liveState() : seedState();
   if (fromLive && seed % 4 === 0) s.votes = [];
-  if (!fromLive) for (const p of PEOPLE) { const r = s.responses[p]!; r.days = pick([5, 7, 9, 9, 12, 14, 21]); r.pace = pick([0, 1, 1, 2] as Pace[]); }
+  if (!fromLive) for (const p of FOUNDERS) { const r = s.responses[p]!; r.days = pick([5, 7, 9, 9, 12, 14, 21]); r.pace = pick([0, 1, 1, 2] as Pace[]); }
   const items = fromLive ? LIVE_ITEMS : pick([CAT, CAT.filter(i => !i.late)]);
   // Votes go to the old planner's questions in some histories, so stale questions collect votes as they did live.
   const driveOld = seed % 3 === 0;
@@ -450,7 +451,7 @@ function history(seed: number, t: Tally) {
     const k = pick(g.knockouts);
     for (let n = 1 + Math.floor(rnd() * 3); n > 0; n--) {
       const has = (p: Person, forkId: string) => s.votes.some(v => v.name === p && v.forkId === forkId);
-      const fresh = PEOPLE.filter(p => (k.genre ? !k.a.every(id => has(p, `genre:${k.genre!.id}:${id}`)) : !has(p, k.forkId)));
+      const fresh = FOUNDERS.filter(p => (k.genre ? !k.a.every(id => has(p, `genre:${k.genre!.id}:${id}`)) : !has(p, k.forkId)));
       if (!fresh.length) break;
       const name: Person = pick(fresh);
       if (k.genre) for (const id of k.a) s.votes.push({ forkId: `genre:${k.genre.id}:${id}`, name, choice: rnd() < 0.6 ? 'a' : 'b' });

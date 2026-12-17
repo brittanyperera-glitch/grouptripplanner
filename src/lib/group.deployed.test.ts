@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import catalogue from '../data/catalogue.json';
 import legs from '../data/legs.json';
 import { seedState } from '../guest/seed';
-import { PEOPLE, type AppState, type Item, type Leg, type Person, type Vote } from '../types';
+import { FOUNDERS, type AppState, type Item, type Leg, type Person, type Vote } from '../types';
 import { groupResult } from './group';
 import { finalListFrom, score } from './ranking';
+// Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The vote engine counts the five who voted (FOUNDERS), so these rows and votes are theirs.
 
 // S6: the catalogue exactly as deployed, scuba (late: true) included.
 const ALL = (catalogue as unknown as { items: Item[] }).items;
@@ -19,12 +20,12 @@ function drive(items: Item[], scuba: 'a' | 'b', lists: number, s: AppState = see
   for (let round = 0; round < 15 && g.knockouts.length; round++) {
     for (const k of g.knockouts) {
       const sum = (p: Person, ids: string[]) => ids.reduce((n, id) => n + score(s.responses[p]!.ranking, id), 0);
-      const choice = k.forkId === 'ko:scuba' ? scuba : PEOPLE.filter(p => sum(p, k.a) >= sum(p, k.b)).length >= 3 ? 'a' : 'b';
+      const choice = k.forkId === 'ko:scuba' ? scuba : FOUNDERS.filter(p => sum(p, k.a) >= sum(p, k.b)).length >= 3 ? 'a' : 'b';
       s.votes.push(...votes(k.forkId, THREE, choice));
     }
     g = groupResult(s, items, L);
   }
-  for (const p of PEOPLE.slice(0, lists)) s.responses[p]!.final = finalListFrom(s.responses[p]!.ranking, g.knocked);
+  for (const p of FOUNDERS.slice(0, lists)) s.responses[p]!.final = finalListFrom(s.responses[p]!.ranking, g.knocked);
   return { s, g: groupResult(s, items, L) };
 }
 
@@ -39,7 +40,7 @@ describe('the deployed catalogue, scuba included', () => {
     it(`B1: scuba settled '${side}' before the fifth list keeps that outcome once all five are saved`, () => {
       const { s, g: four } = drive(ALL, side, 4);
       expect(four.final!.chosen.includes('scuba')).toBe(side === 'a');
-      s.responses[PEOPLE[4]]!.final = finalListFrom(s.responses[PEOPLE[4]]!.ranking, four.knocked);
+      s.responses[FOUNDERS[4]]!.final = finalListFrom(s.responses[FOUNDERS[4]]!.ranking, four.knocked);
       const five = groupResult(s, ALL, L);
       expect(five.locked).toBe(true);
       expect(five.knockouts).toEqual([]);

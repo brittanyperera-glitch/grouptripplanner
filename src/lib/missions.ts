@@ -1,5 +1,5 @@
 import type { TripModel } from '../screens/useTripModel';
-import { PEOPLE } from '../types';
+import { joinedLate, PEOPLE } from '../types';
 import type { AppState, Person, Plan } from '../types';
 import { DAY_MONTH } from './dates';
 import { NAMES } from './names';
@@ -43,6 +43,9 @@ export function stayAreas({ state, plan }: MissionInput) {
   });
 }
 
+/** Flights still owed: a late joiner's are his own business, so his missing flights never reopen the crew's missions. */
+export const owedFlights = (i: MissionInput): Person[] => i.model.missing.flights.filter(p => !joinedLate(p));
+
 export function missionFiles(i: MissionInput): MissionFileInfo[] {
   const areas = stayAreas(i);
   const { bookings, missing } = i.model;
@@ -52,15 +55,17 @@ export function missionFiles(i: MissionInput): MissionFileInfo[] {
   const done = bookings.length - todo.length;
   const unclaimed = todo.filter(b => b.owner === null).length;
   const due = toBook.flatMap(b => (b.bookBy ? [b.bookBy] : [])).sort()[0];
-  const landed = PEOPLE.length - missing.flights.length;
+  const owed = owedFlights(i);
+  const crew = PEOPLE.filter(p => !joinedLate(p) || !missing.flights.includes(p)).length;
+  const landed = crew - owed.length;
   const file = (id: MissionId, title: string, d: number, total: number, status: string, extra: Partial<MissionFileInfo> = {}): MissionFileInfo =>
     ({ id, title, done: d, total, complete: total > 0 && d >= total, status, ...extra });
   return [
     file('stays', NAMES.stays, decided, areas.length, `${decided} of ${areas.length} decided`),
     file('supply', NAMES.bookings, done, bookings.length, `${done} of ${bookings.length} secured${unclaimed ? ` · ${unclaimed} unclaimed` : ''}`,
       { unclaimed, ...(due ? { tag: { text: `Book by ${DAY_MONTH.format(new Date(`${due}T00:00:00Z`))}`, tone: 'warn' as const } } : {}) }),
-    file('touchdown', NAMES.flights, landed, PEOPLE.length, missing.flights.length ? `Waiting on ${andList(missing.flights)}` : 'Everyone is down',
-      { missing: missing.flights, tag: { text: `${landed} of ${PEOPLE.length} in`, tone: 'dim' } }),
+    file('touchdown', NAMES.flights, landed, crew, owed.length ? `Waiting on ${andList(owed)}` : 'Everyone is down',
+      { missing: owed, tag: { text: `${landed} of ${crew} in`, tone: 'dim' } }),
   ];
 }
 

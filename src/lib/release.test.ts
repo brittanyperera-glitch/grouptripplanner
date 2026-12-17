@@ -4,7 +4,7 @@ vi.unmock('./release');
 import catalogue from '../data/catalogue.json';
 import legs from '../data/legs.json';
 import { seedState } from '../guest/seed';
-import { PEOPLE, type Item, type Leg } from '../types';
+import { FOUNDERS, type Item, type Leg } from '../types';
 import { compromises } from './compromises';
 import { groupResult } from './group';
 import { routePlan } from './openItems';
@@ -30,7 +30,8 @@ describe('the released group plan', () => {
   it('is a locked, final plan with nothing left to vote on, and it opens Stays', () => {
     expect(g.locked).toBe(true);
     expect(g.knockouts).toEqual([]);
-    expect(g.finalized).toEqual([...PEOPLE]);
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The release was finalized by the five.
+    expect(g.finalized).toEqual([...FOUNDERS]);
     expect(routePlan(g, seedState())).toBe(g.final);
   });
 

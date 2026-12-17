@@ -3,8 +3,9 @@ import catalogue from '../data/catalogue.json';
 import legsData from '../data/legs.json';
 import { groupResult, VOTES_TO_RESOLVE } from '../lib/group';
 import { finalListFrom } from '../lib/ranking';
-import { PEOPLE, type AppState, type Item, type Leg } from '../types';
+import { FOUNDERS, type AppState, type Item, type Leg } from '../types';
 import { MemoryStore } from './MemoryStore';
+// Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The example crew is the five (FOUNDERS); Robbie has no demo row.
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -22,11 +23,11 @@ describe('MemoryStore', () => {
   it('a guest saving their final list finalizes the example crew with their own rankings; nothing else does', async () => {
     const s = new MemoryStore();
     await s.saveResponse(WHO, { days: 7 });
-    expect(PEOPLE.some(p => (s as unknown as { state: AppState }).state.responses[p]?.final)).toBe(false);
+    expect(FOUNDERS.some(p => (s as unknown as { state: AppState }).state.responses[p]?.final)).toBe(false);
     const before = (await s.load()).responses;
     await s.saveResponse(WHO, { final: before.Brittany!.ranking });
     const after = (await s.load()).responses;
-    for (const p of PEOPLE) expect(after[p]!.final).toEqual(before[p]!.ranking);
+    for (const p of FOUNDERS) expect(after[p]!.final).toEqual(before[p]!.ranking);
   });
 
   it('two stores never share state', async () => {
@@ -197,7 +198,7 @@ describe('MemoryStore guest sandbox', () => {
     const s = new MemoryStore();
     await s.vote({ forkId: 'genre:trainviews:train', name: 'Groom', choice: 'a' });
     const v = (await s.load()).votes.filter(x => x.forkId === 'genre:trainviews:train');
-    expect(v.filter(x => (PEOPLE as readonly string[]).includes(x.name) && x.choice === 'a')).toHaveLength(VOTES_TO_RESOLVE);
+    expect(v.filter(x => (FOUNDERS as readonly string[]).includes(x.name) && x.choice === 'a')).toHaveLength(VOTES_TO_RESOLVE);
     await s.vote({ forkId: 'genre:trainviews#2', name: 'Groom', choice: 'b' });
     expect((await s.load()).votes.filter(x => x.forkId === 'genre:trainviews#2')).toHaveLength(1 + VOTES_TO_RESOLVE);
   });
@@ -230,7 +231,7 @@ describe('MemoryStore guest sandbox', () => {
     const ranking = (await s.load()).responses.Brittany!.ranking;
     await s.saveResponse('Aunty', { days: 9, ranking, final: finalListFrom(ranking, knocked) });
     const after = await s.load();
-    for (const p of PEOPLE) {
+    for (const p of FOUNDERS) {
       expect(after.responses[p]!.final!.must.flat().filter(id => knocked.includes(id))).toEqual([]);
       expect(after.responses[p]!.final).toEqual(finalListFrom(after.responses[p]!.ranking, knocked));
     }

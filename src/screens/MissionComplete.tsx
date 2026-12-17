@@ -6,7 +6,7 @@ import Stamp from '../components/spy/Stamp';
 import { crewReadiness, spyActive } from '../lib/missions';
 import type { MissionInput } from '../lib/missions';
 import { useApp } from '../state';
-import { PEOPLE } from '../types';
+import { joinedLate, PEOPLE } from '../types';
 import type { GroupResult, Person } from '../types';
 import { useTripModel } from './useTripModel';
 
@@ -19,7 +19,7 @@ const COPY = { title: 'Mission complete', go: 'Go to the trip' };
 export const finaleSeen = () => { try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return true; } };
 export const markFinaleSeen = () => { try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* a full quota fails the write: it may show once more */ } };
 
-const eligible = (me: string | null, i: MissionInput) => !!me && PEOPLE.includes(me as Person) && !spyActive(i);
+const eligible = (me: string | null, i: MissionInput) => !!me && PEOPLE.includes(me as Person) && !joinedLate(me) && !spyActive(i);
 /** For the shell: one of the five, every mission done, and the finale not yet seen. Ask once on open, then call `markFinaleSeen` when it closes. */
 export const finaleDue = (me: string | null, i: MissionInput) => eligible(me, i) && !finaleSeen();
 

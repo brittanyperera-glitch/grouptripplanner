@@ -4,14 +4,15 @@ import { groupResult, personPlan } from './group';
 import liveCatalogue from '../data/catalogue.json';
 import { plan } from './planner';
 import { finalListFrom, KNOCKED_MUST, score, setTier, tierOf } from './ranking';
-import { PEOPLE, emptyRanking, type AppState, type Item, type Leg, type Person, type Response, type Tier } from '../types';
+import { FOUNDERS, emptyRanking, type AppState, type Item, type Leg, type Person, type Response, type Tier } from '../types';
+// Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The vote engine counts the five who voted (FOUNDERS), so these rows and votes are theirs.
 const items = catalogue.items as Item[]; const L = legs as Leg[];
 // Five seeded people rating every item: about 15% Must, 30% Keen, 30% Meh, 25% Skip.
 const seeded = (its: Item[], seed: number): AppState => {
   let x = seed * 7919;
   const rand = () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
   const responses: AppState['responses'] = {};
-  for (const name of PEOPLE) {
+  for (const name of FOUNDERS) {
     const r = emptyRanking();
     for (const i of its) { const u = rand(); const t: Tier = u < 0.15 ? 'must' : u < 0.45 ? 'keen' : u < 0.75 ? 'meh' : 'skip'; r[t].push([i.id]); }
     responses[name] = { name, days: 9, flex: false, pace: 1, ranking: r, rated: its.map(i => i.id), submitted: true, updatedAt: '' };
@@ -187,8 +188,8 @@ const voteThrough = (s: AppState, its: Item[], pick?: (forkId: string) => 'a' | 
   for (let round = 0; round < 12 && g.knockouts.length; round++) {
     for (const k of g.knockouts) {
       const sum = (p: Person, ids: string[]) => ids.reduce((n, id) => n + score(s.responses[p]!.ranking, id), 0);
-      const choice = pick?.(k.forkId) ?? (PEOPLE.filter(p => sum(p, k.a) >= sum(p, k.b)).length >= 3 ? 'a' : 'b');
-      for (const name of PEOPLE.slice(0, 3)) s.votes.push({ forkId: k.forkId, name, choice });
+      const choice = pick?.(k.forkId) ?? (FOUNDERS.filter(p => sum(p, k.a) >= sum(p, k.b)).length >= 3 ? 'a' : 'b');
+      for (const name of FOUNDERS.slice(0, 3)) s.votes.push({ forkId: k.forkId, name, choice });
     }
     g = groupResult(s, its, L);
   }
@@ -264,16 +265,16 @@ describe('final lists', () => {
     const x = g.final!.chosen.find(id => g.base!.chosen.includes(id) && !regionIn.includes(id))!;
     expect(winners.length).toBeGreaterThan(0); expect(x).toBeDefined();
     const toSkip = (r: ReturnType<typeof finalListFrom>, ids: string[]) => { for (const id of ids) setTier(r, id, 'skip'); return r; };
-    for (const p of PEOPLE.slice(0, 4)) s.responses[p]!.final = toSkip(finalListFrom(s.responses[p]!.ranking, g.knocked), [x, ...winners]);
+    for (const p of FOUNDERS.slice(0, 4)) s.responses[p]!.final = toSkip(finalListFrom(s.responses[p]!.ranking, g.knocked), [x, ...winners]);
     const g4 = groupResult(s, LIVE, L);
-    expect(g4.finalized).toEqual(PEOPLE.slice(0, 4)); expect(g4.locked).toBe(false);
+    expect(g4.finalized).toEqual(FOUNDERS.slice(0, 4)); expect(g4.locked).toBe(false);
     expect(g4.results).toEqual(g.results); expect(g4.knockouts).toEqual([]);
     s.responses.Saulie!.final = toSkip(finalListFrom(s.responses.Saulie!.ranking, g.knocked), [x, ...winners]);
     const g5 = groupResult(s, LIVE, L);
     expect(g5.locked).toBe(true);
     expect(g5.final!.chosen).not.toContain(x);
     for (const w of winners) expect(g5.final!.chosen).toContain(w);
-    const rs = PEOPLE.map(p => s.responses[p]!.final!);
+    const rs = FOUNDERS.map(p => s.responses[p]!.final!);
     expect(g5.final!.score).toBeCloseTo(g5.final!.chosen.reduce((n, id) => n + rs.reduce((m, r) => m + score(r, id), 0), 0), 6);
   });
 });
@@ -343,7 +344,7 @@ describe('Must floor', () => {
   const floorState = (loneMusts: string[], othersSkip: string[], othersMust = OTHERS_MUST): AppState => {
     const responses: AppState['responses'] = {};
     const all = LIVE.map(i => i.id);
-    for (const name of PEOPLE) {
+    for (const name of FOUNDERS) {
       const r = emptyRanking();
       if (name === 'Saulie') { r.must = loneMusts.map(id => [id]); r.meh = all.filter(id => !loneMusts.includes(id)).map(id => [id]); }
       else { r.must = othersMust.map(id => [id]); r.skip = othersSkip.map(id => [id]); r.meh = all.filter(id => !othersMust.includes(id) && !othersSkip.includes(id)).map(id => [id]); }

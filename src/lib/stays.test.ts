@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PEOPLE, stayForkId } from '../types';
+import { FOUNDERS, PEOPLE, stayForkId } from '../types';
 import type { Area, CrewStays, Hub, Leg, Plan, PlaceSuggestion, Player, PrefAnswer, StayPin, StayRank, Vote } from '../types';
 import { VOTES_TO_RESOLVE } from './group';
 import legsJson from '../data/legs.json';
@@ -111,9 +111,11 @@ describe('hardNos and warnings', () => {
 
 describe('participants and the vote gate', () => {
   it('property (d): voteOpen is false until every participant locked; a guest adds themselves', () => {
-    expect(stayParticipants('Brittany')).toEqual(PEOPLE);
-    expect(stayParticipants(null)).toEqual(PEOPLE);
-    expect(stayParticipants('Tuktuk')).toEqual([...PEOPLE, 'Tuktuk']);
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The stays vote is the five's (FOUNDERS); he never holds it open.
+    expect(stayParticipants('Brittany')).toEqual(FOUNDERS);
+    expect(stayParticipants('Robbie')).toEqual(FOUNDERS);
+    expect(stayParticipants(null)).toEqual(FOUNDERS);
+    expect(stayParticipants('Tuktuk')).toEqual([...FOUNDERS, 'Tuktuk']);
     const r = rng(33);
     for (let i = 0; i < 200; i++) {
       const me = pick(r, [null, 'Alex', 'Aunty', 'Groom'] as (Player | null)[]);
@@ -283,7 +285,8 @@ describe('nights and journeys', () => {
     expect(expected).toBeGreaterThan(0);
     const flags = journeyFlags(planOf(route), legs, everyone('under2h'));
     expect(flags).toHaveLength(expected);
-    for (const f of flags) expect(f.over).toBe(5);
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. `everyone` now covers six.
+    for (const f of flags) expect(f.over).toBe(PEOPLE.length);
   });
   it('counts people per leg, reads legs undirected, and ignores bigday', () => {
     const limits = { Brittany: 'under2h', Alex: '3to4h', Antek: 'bigday', Lazza: '2to3h', Saulie: '3to4h' } as Record<Player, string>;

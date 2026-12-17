@@ -33,7 +33,8 @@ describe('Raw page behind the trip password', () => {
     await userEvent.type(await screen.findByLabelText('Trip password'), RIGHT);
     await userEvent.click(screen.getByRole('button', { name: 'Let me in' }));
     expect(await screen.findByRole('button', { name: 'Download CSV' })).toBeInTheDocument();
-    expect(screen.getAllByRole('table')).toHaveLength(5);
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member.
+    expect(screen.getAllByRole('table')).toHaveLength(6);
   });
 
   it('goes straight to the tables with a stored password', async () => {

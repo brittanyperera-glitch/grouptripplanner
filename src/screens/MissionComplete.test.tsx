@@ -43,7 +43,8 @@ describe('Mission complete', () => {
   it('shows once: the stamp, crew 5/5 and one button to the trip; pressing it sets the seen flag', async () => {
     seed();
     const { onTrip } = mount();
-    expect(await screen.findByText('Crew 5/5')).toBeInTheDocument();
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. His flights are in the seed too.
+    expect(await screen.findByText('Crew 6/6')).toBeInTheDocument();
     expect(screen.getAllByText('Mission complete').length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Go to the trip' }));
     await waitFor(() => expect(localStorage.getItem(SEEN_KEY)).toBe('1'));
@@ -80,7 +81,8 @@ describe('Mission complete', () => {
     const { view } = mount();
     await new Promise(r => setTimeout(r, 30));
     expect(view.container.innerHTML).toBe('');
-    expect(screen.queryByText('Crew 5/5')).toBeNull();
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member.
+    expect(screen.queryByText('Crew 6/6')).toBeNull();
     vi.restoreAllMocks();
   });
 
@@ -94,7 +96,8 @@ describe('Mission complete', () => {
     cleanup();
     seed();
     mount();
-    expect(await screen.findByText('Crew 5/5')).toBeInTheDocument();
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. His flights are in the seed too.
+    expect(await screen.findByText('Crew 6/6')).toBeInTheDocument();
   });
 
   it('with nobody signed in, or someone outside the five, it does not show and does not use up the flag', async () => {
@@ -112,7 +115,8 @@ describe('Mission complete', () => {
   it('it is not marked seen until its button is pressed', async () => {
     seed();
     const { onTrip } = mount();
-    expect(await screen.findByText('Crew 5/5')).toBeInTheDocument();
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. His flights are in the seed too.
+    expect(await screen.findByText('Crew 6/6')).toBeInTheDocument();
     await new Promise(r => setTimeout(r, 30));
     expect(localStorage.getItem(SEEN_KEY)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Go to the trip' }));
@@ -142,7 +146,7 @@ describe('Mission complete and the General list', () => {
     seed();
     put('tp:tripadmin:Alex', { name: 'Alex', updatedAt: AT, items: { 'todo:sim': { done: false, kind: 'todo', label: 'Buy sim cards', createdAt: AT, textAt: AT, textBy: 'Alex' } } });
     mount();
-    expect(await screen.findByText('Crew 5/5')).toBeInTheDocument();
+    expect(await screen.findByText('Crew 6/6')).toBeInTheDocument();
   });
 
   it('with no final route (a late vote reopened it) the finale does not play and keeps its flag', async () => {
@@ -150,7 +154,7 @@ describe('Mission complete and the General list', () => {
     render(<AppProvider store={new LocalStore()}><MissionComplete group={{ ...group, final: null }} today="2026-12-01" onTrip={vi.fn()} /></AppProvider>);
     await waitFor(() => expect(localStorage.getItem('tp:me')).toBe('Lazza'));
     await new Promise(r => setTimeout(r, 30));
-    expect(screen.queryByText('Crew 5/5')).toBeNull();
+    expect(screen.queryByText('Crew 6/6')).toBeNull();
     expect(localStorage.getItem(SEEN_KEY)).toBeNull();
   });
 });

@@ -21,16 +21,17 @@ export const LOOKS: Record<Player, Look> = {
   Aunty: { height: 160, build: 1.05, skin: '#A9744F', hair: '#1E1410', hairStyle: 'curly-shoulder', top: '#B8356B', legs: 'wide', denim: '#E3B23C', shoes: 'flat', bangle: true, earrings: true },
   Groom: { height: 178, build: 1, skin: '#C69670', hair: '#241811', hairStyle: 'short-light', top: '#F2E6C8', legs: 'wide', denim: '#8C1F2B', shoes: 'loafer', watch: true },
   Saulie: { height: 191, build: 1, skin: '#F0CDB0', hair: '#9C6B42', hairStyle: 'short-light', top: '#F4F1EA', legs: 'straight', denim: '#3E5F94', shoes: 'af1', glasses: true },
+  Robbie: { height: 180, build: 1, skin: '#F0CDB0', hair: '#3A2618', hairStyle: 'short-swept', top: '#F4F1EA', legs: 'straight', denim: '#4E6E9E', shoes: 'af1', watch: true },
 };
 
 // Friends whose generated full-body PNG is in public/img/players/<lowercase name>.png. Add a name here once
 // the file is committed; a static list means no request is made to probe for a missing file.
-export const IMAGE_AVATARS: ReadonlySet<Player> = new Set<Player>(['Brittany', 'Alex', 'Antek', 'Lazza', 'Saulie', 'Tuktuk', 'Aunty', 'Groom']);
+export const IMAGE_AVATARS: ReadonlySet<Player> = new Set<Player>(['Brittany', 'Alex', 'Antek', 'Lazza', 'Saulie', 'Robbie', 'Tuktuk', 'Aunty', 'Groom']);
 // Real heights in cm for the PNG figures, measured from each figure's own pixel height (the crops differ).
 // Width / height of each PNG (Avatar.aspect.test.ts checks these against the files). Wide art such as the
 // tuk-tuk widens the frame instead of being cropped at the sides.
-export const IMAGE_ASPECT: Record<Player, number> = { Brittany: 0.427, Alex: 0.441, Antek: 0.47, Lazza: 0.477, Saulie: 0.416, Tuktuk: 0.823, Aunty: 0.526, Groom: 0.406 };
-export const IMAGE_CM: Record<Player, number> = { Alex: 188, Saulie: 183, Antek: 178, Lazza: 170, Brittany: 160, Tuktuk: 172, Aunty: 160, Groom: 178 };
+export const IMAGE_ASPECT: Record<Player, number> = { Brittany: 0.427, Alex: 0.441, Antek: 0.47, Lazza: 0.477, Saulie: 0.416, Tuktuk: 0.823, Aunty: 0.526, Groom: 0.406, Robbie: 0.35 };
+export const IMAGE_CM: Record<Player, number> = { Alex: 188, Saulie: 183, Antek: 178, Lazza: 170, Brittany: 160, Tuktuk: 172, Aunty: 160, Groom: 178, Robbie: 180 };
 // Top of the SVG figure's head above the feet at 200 cm, in grid units; the PNG is fitted to the same height.
 const FIGURE_H = 211;
 

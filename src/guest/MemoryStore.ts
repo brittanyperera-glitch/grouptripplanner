@@ -3,7 +3,7 @@ import legsData from '../data/legs.json';
 import { groupResult, VOTES_TO_RESOLVE } from '../lib/group';
 import { finalListFrom } from '../lib/ranking';
 import { liveItems } from '../state';
-import { applyAdmin, blankCrew, mergeAdminItems, EMPTY_STAYS, emptyRanking, isGuest, PEOPLE } from '../types';
+import { applyAdmin, blankCrew, mergeAdminItems, EMPTY_STAYS, emptyRanking, FOUNDERS, isGuest } from '../types';
 import type { AdminItems, AppState, ChoiceEntry, ChoiceInput, Complaint, CrewStays, FinalStore, Genre, Leg, Person, PlaceDraft, PlaceSuggestion, Player, Response, StaysAdmin, StaysState, Store, Suggestion, TripSettings, Traveller, Vote } from '../types';
 import { seedState } from './seed';
 
@@ -34,7 +34,7 @@ export class MemoryStore implements Store, FinalStore {
       // The example crew finalizes with the guest, so the route locks and the demo reaches Stays. Each starts from the
       // same list the Finalize screen opens with, so a place the group voted out is not handed back.
       const { knocked } = groupResult(this.state, liveItems(this.state), legsData as unknown as Leg[], genresJson.genres as Genre[]);
-      for (const p of PEOPLE) { const r = this.state.responses[p]; if (r && !r.final) r.final = finalListFrom(r.ranking, knocked); }
+      for (const p of FOUNDERS) { const r = this.state.responses[p]; if (r && !r.final) r.final = finalListFrom(r.ranking, knocked); }
     }
     this.emit();
   }
@@ -107,7 +107,8 @@ export class MemoryStore implements Store, FinalStore {
     if (isGuest(v.name) && (v.forkId.startsWith('ko:') || v.forkId.startsWith('genre:'))) {
       // The example crew follows the guest so the demo can finish.
       const voted = new Set(this.state.votes.filter(x => x.forkId === v.forkId).map(x => x.name));
-      for (const p of PEOPLE.filter(p => !voted.has(p)).slice(0, VOTES_TO_RESOLVE)) this.state.votes.push({ forkId: v.forkId, name: p, choice: v.choice });
+      // The example crew is the five the vote engine counts (FOUNDERS), so a fill vote always lands.
+      for (const p of FOUNDERS.filter(p => !voted.has(p)).slice(0, VOTES_TO_RESOLVE)) this.state.votes.push({ forkId: v.forkId, name: p, choice: v.choice });
     }
     this.emit();
   }

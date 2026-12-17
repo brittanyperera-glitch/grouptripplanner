@@ -114,8 +114,9 @@ describe('the kit on real mission data', () => {
     render(<><MissionFile file={stays} onOpen={open} /><MissionFile file={supply} onOpen={open} /><MissionFile file={touchdown} onOpen={open} /></>);
     expect(screen.getByText('Book by 1 Dec')).toBeTruthy();
     expect(screen.getByText('Waiting on Antek')).toBeTruthy();
-    expect(document.querySelectorAll('.spy-pips')[2].querySelectorAll('i')).toHaveLength(5);
-    expect(document.querySelectorAll('.spy-pips')[2].querySelectorAll('i.spy-on')).toHaveLength(4);
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. Touchdown counts six travellers; only Antek is missing here.
+    expect(document.querySelectorAll('.spy-pips')[2].querySelectorAll('i')).toHaveLength(6);
+    expect(document.querySelectorAll('.spy-pips')[2].querySelectorAll('i.spy-on')).toHaveLength(5);
     fireEvent.click(screen.getByRole('button', { name: /Bookings/ }));
     expect(open).toHaveBeenCalledWith('supply');
   });
@@ -137,7 +138,8 @@ describe('the kit on real mission data', () => {
     const r = crewReadiness(input);
     render(<CrewRing percent={r.percent} people={r.people} />);
     expect(screen.getByLabelText(`Crew readiness ${r.percent} percent`)).toBeTruthy();
-    expect(screen.getAllByText(/^L[1-4]$/)).toHaveLength(5);
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member.
+    expect(screen.getAllByText(/^L[1-4]$/)).toHaveLength(6);
     expect(screen.getAllByText(`L${levelOf(r.people[0].done, r.people[0].total)}`).length).toBeGreaterThan(0);
   });
 

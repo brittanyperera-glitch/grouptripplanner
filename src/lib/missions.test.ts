@@ -77,7 +77,8 @@ describe('missionFiles', () => {
 
   it('Touchdown counts travellers with both flights and names who is missing', () => {
     const [, , td] = missionFiles(input(pins([]), model([], ['Antek', 'Saulie'])));
-    expect(td).toMatchObject({ done: 3, total: 5, missing: ['Antek', 'Saulie'], status: 'Waiting on Antek and Saulie', tag: { text: '3 of 5 in', tone: 'dim' } });
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. Six travellers; this hand-written model names only Antek and Saulie as missing.
+    expect(td).toMatchObject({ done: 4, total: 6, missing: ['Antek', 'Saulie'], status: 'Waiting on Antek and Saulie', tag: { text: '4 of 6 in', tone: 'dim' } });
   });
 });
 
@@ -292,7 +293,8 @@ describe('on the real release', () => {
     allIn(['Antek']); await tickAll('Alex');
     const { m, state } = await live();
     const i = { state, plan, model: m };
-    expect(missionFiles(i)[2]).toMatchObject({ done: 4, total: 5, missing: ['Antek'] });
+    // Robbie joined as a sixth member and the seed gives him flights, so it is 5 of 6; flights are off To do (Brittany 2026-12-16), so nothing is owed.
+    expect(missionFiles(i)[2]).toMatchObject({ done: 5, total: 6, missing: ['Antek'] });
     expect(spyActive(i)).toBe(false);
     expect(nextMove('Antek', i)).toBeNull();
   });

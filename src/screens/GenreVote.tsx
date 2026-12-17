@@ -3,7 +3,7 @@ import genresJson from '../data/genres.json';
 import { IconCheck } from '../components/Icons';
 import { Cover } from '../components/PhotoCard';
 import { useApp } from '../state';
-import { PEOPLE } from '../types';
+import { FOUNDERS } from '../types';
 import type { Genre, Item, Knockout, Person } from '../types';
 import './GenreVote.css';
 import './Knockouts.css';
@@ -61,7 +61,7 @@ export default function GenreVote({ k }: { k: Knockout & { genre: NonNullable<Kn
         <span className="gv-copy">
           <span className="gv-name">{name}</span>
           {fixed && <span className="gv-note">Already in</span>}
-          {!fixed && saved && <span className="gv-note">{keeps(id)} of {PEOPLE.length} keep</span>}
+          {!fixed && saved && <span className="gv-note">{keeps(id)} of {FOUNDERS.length} keep</span>}
         </span>
         {!fixed && (
           <button type="button" className="gv-toggle" aria-pressed={on} aria-label={`Keep ${name}`} disabled={!me || busy}

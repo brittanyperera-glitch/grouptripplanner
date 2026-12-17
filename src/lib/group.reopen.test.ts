@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import catalogue from '../data/catalogue.json';
 import legs from '../data/legs.json';
 import { seedState } from '../guest/seed';
-import { PEOPLE, type AppState, type Item, type Leg, type Person, type Vote } from '../types';
+import { FOUNDERS, type AppState, type Item, type Leg, type Person, type Vote } from '../types';
 import { groupResult, VOTES_TO_RESOLVE } from './group';
 import { finalListFrom, score } from './ranking';
+// Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The vote engine counts the five who voted (FOUNDERS), so these rows and votes are theirs.
 
 // Real items only: the live catalogue now carries late items, which would add a fork to every state.
 const ITEMS = (catalogue as unknown as { items: Item[] }).items.filter(i => !i.late);
@@ -21,12 +22,12 @@ function lockedState(): AppState {
   for (let round = 0; round < 12 && g.knockouts.length; round++) {
     for (const k of g.knockouts) {
       const sum = (p: Person, ids: string[]) => ids.reduce((n, id) => n + score(s.responses[p]!.ranking, id), 0);
-      const choice = PEOPLE.filter(p => sum(p, k.a) >= sum(p, k.b)).length >= 3 ? 'a' : 'b';
+      const choice = FOUNDERS.filter(p => sum(p, k.a) >= sum(p, k.b)).length >= 3 ? 'a' : 'b';
       s.votes.push(...votes(k.forkId, THREE, choice));
     }
     g = groupResult(s, ITEMS, L);
   }
-  for (const p of PEOPLE) s.responses[p]!.final = finalListFrom(s.responses[p]!.ranking, g.knocked);
+  for (const p of FOUNDERS) s.responses[p]!.final = finalListFrom(s.responses[p]!.ranking, g.knocked);
   return s;
 }
 
@@ -76,6 +77,6 @@ describe('a late item reopens a locked plan for one vote', () => {
   });
   it('nobody has to finalize again', () => {
     const g = run(votes('ko:s:scuba', THREE, 'a'));
-    expect(g.finalized).toEqual([...PEOPLE]);
+    expect(g.finalized).toEqual([...FOUNDERS]);
   });
 });
