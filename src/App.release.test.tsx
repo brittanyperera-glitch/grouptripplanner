@@ -43,10 +43,10 @@ beforeEach(() => { localStorage.clear(); window.location.hash = ''; });
 afterEach(() => { cleanup(); vi.useRealTimers(); window.location.hash = ''; });
 
 const tabNamed = (name: RegExp) => screen.findByRole('tab', { name });
-// Flights left To do (Brittany 2026-12-16); a traveller's flight row on Route is the way in.
+// Flights left To do (Brittany 2026-12-16); Route's Your flights link is the way in.
 const flightsFromRoute = async () => {
   await userEvent.click(await tabNamed(/^Route/));
-  await userEvent.click((await screen.findAllByRole('button', { name: /arrives|leaves/ }))[0]);
+  await userEvent.click(await screen.findByRole('button', { name: 'Your flights' }));
 };
 
 describe('released app, Route and To do tabs', () => {
