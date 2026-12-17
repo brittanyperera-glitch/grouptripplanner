@@ -1,5 +1,5 @@
 import type { Person } from '../types';
-import { bookable, bookingRank, stayAreas } from './missions';
+import { bookable, bookingRank, owedFlights, stayAreas } from './missions';
 import type { MissionId, MissionInput } from './missions';
 import { isAdmin } from './override';
 import { outcome, rankedBy, stayCtx, stayStatus } from './stayflow';
@@ -42,7 +42,7 @@ export function tasksFor(me: Person, i: MissionInput, extra: Extra): Task[] {
   const scout = stayAreas(i).filter(a => a.scout === me && a.duty).map((a): Task => ({
     id: `scout:${a.area}`, kind: 'stay', file: 'stays', label: `Find ${a.what} for ${a.area}`, owed: true, open: { sub: 'stays', target: a.area },
   }));
-  const flights: Task[] = i.model.missing.flights.includes(me)
+  const flights: Task[] = owedFlights(i).includes(me)
     ? [{ id: 'flights', kind: 'flights', file: 'touchdown', label: 'Add your flights', owed: true, open: { sub: 'flights' } }] : [];
   const ideas: Task[] = isAdmin(me) && extra.ideasPending > 0
     ? [{ id: 'ideas', kind: 'ideas', label: `Ideas waiting (${extra.ideasPending})`, owed: true, open: { sub: 'organiser', target: 'ideas' } }] : [];

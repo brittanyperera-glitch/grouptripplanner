@@ -127,6 +127,29 @@ describe('released app, Route and To do tabs', () => {
     expect(screen.queryByText(/How many days/i)).toBeNull();
   });
 
+  it('Robbie joining mid-trip on a fresh phone lands on the trip: no plan reveal, no flights task, no To do tab', async () => {
+    clock('2026-12-10T08:00:00Z');
+    seed('Robbie', false);
+    localStorage.removeItem('tp:resp:Robbie');
+    localStorage.removeItem('tp:reveal-seen');
+    localStorage.removeItem(SEEN_KEY);
+    put('tp:travellers', Object.fromEntries(PEOPLE.filter(p => p !== 'Robbie').map(p => [p, { name: p, arriveLocal: '2026-12-08T09:00', arriveFlight: null, departLocal: '2026-12-16T09:00', departFlight: null, updatedAt: AT }])));
+    render(<App />);
+    expect(await screen.findByLabelText('Today')).toBeInTheDocument();
+    expect(screen.queryByText(/THE PLAN IS IN/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Go to the trip' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /^To do/ })).toBeNull();
+  });
+
+  it('Robbie having no flights does not reopen the crew\'s missions: mid-trip Lazza still has no To do tab', async () => {
+    clock('2026-12-10T08:00:00Z');
+    seed('Lazza', false);
+    put('tp:travellers', Object.fromEntries(PEOPLE.filter(p => p !== 'Robbie').map(p => [p, { name: p, arriveLocal: '2026-12-08T09:00', arriveFlight: null, departLocal: '2026-12-16T09:00', departFlight: null, updatedAt: AT }])));
+    render(<App />);
+    expect(await screen.findByLabelText('Today')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^To do/ })).toBeNull();
+  });
+
   it('the route is the first tab, not a link inside the board', async () => {
     seed('Lazza', true);
     render(<App />);

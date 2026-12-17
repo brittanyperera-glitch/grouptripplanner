@@ -41,6 +41,8 @@ export const PEOPLE: Person[] = ['Brittany', 'Alex', 'Antek', 'Lazza', 'Saulie',
 // Robbie joined on 2026-12-16, after these five had rated, voted and run the stays vote. Anything that waited for
 // "everyone" before then still means these five, so a late joiner never reopens or flips what they settled.
 export const FOUNDERS: readonly Person[] = ['Brittany', 'Alex', 'Antek', 'Lazza', 'Saulie'];
+/** A member who joined after the plan was made (Robbie): he joins the trip where it is, with no setup steps (Brittany 2026-12-17). */
+export const joinedLate = (p: string): boolean => (PEOPLE as readonly string[]).includes(p) && !(FOUNDERS as readonly string[]).includes(p);
 export const GUESTS = ['Tuktuk', 'Aunty', 'Groom'] as const;
 export type Guest = typeof GUESTS[number];
 export type Player = Person | Guest;
