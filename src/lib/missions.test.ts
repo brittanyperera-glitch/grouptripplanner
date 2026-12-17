@@ -97,13 +97,15 @@ describe('a stay nobody has voted on', () => {
   it('a scout with one stay so far is asked for a 2nd and gets no credit yet', () => {
     const state = lone(AREAS5, { scouts: lazzaOnly('Colombo') });
     expect(nextMove('Lazza', input(state))).toMatchObject({ file: 'stays', id: 'Colombo', label: 'Find a 2nd stay for Colombo' });
-    expect(crewReadiness(input(state)).people.find(p => p.name === 'Lazza')).toMatchObject({ done: 1, total: 2 });
+    // Changed deliberately (Brittany 2026-12-16): her flights no longer count, so the scout duty is her only task.
+    expect(crewReadiness(input(state)).people.find(p => p.name === 'Lazza')).toMatchObject({ done: 0, total: 1 });
   });
 
   it('a scout whose stay fell through is asked for a replacement and gets no credit', () => {
     const state = lone(AREAS5, { locked: true, scouts: lazzaOnly('Colombo'), pins: ['Colombo'], fallen: [{ id: 's-Colombo', area: 'Colombo', at: '2026-11-03T00:00:00Z' }] });
     expect(nextMove('Lazza', input(state))).toMatchObject({ file: 'stays', label: 'Find a replacement stay for Colombo' });
-    expect(crewReadiness(input(state)).people.find(p => p.name === 'Lazza')).toMatchObject({ done: 1, total: 2 });
+    // Changed deliberately (Brittany 2026-12-16): her flights no longer count, so the scout duty is her only task.
+    expect(crewReadiness(input(state)).people.find(p => p.name === 'Lazza')).toMatchObject({ done: 0, total: 1 });
   });
 });
 
@@ -138,26 +140,40 @@ describe('levelOf', () => {
 });
 
 describe('crewReadiness', () => {
-  it('counts a person flights, their scouted areas and the bookings they own', () => {
+  // Changed deliberately (Brittany 2026-12-16): flights are off To do, so they no longer count towards anyone's readiness.
+  it('counts a person their scouted areas and the bookings they own, not their flights', () => {
     const bookings = [booking('a', { owner: 'Alex', status: 'done' }), booking('b', { owner: 'Alex' }), booking('c')];
     const r = crewReadiness(input(pins(AREAS5.slice(0, 2), { Colombo: 'Lazza' }), model(bookings, ['Alex'])));
     const of = (n: string) => r.people.find(p => p.name === n)!;
-    expect(of('Alex')).toMatchObject({ done: 2, total: 4 });
-    expect(of('Brittany')).toMatchObject({ done: 1, total: 2 });
-    expect(of('Lazza')).toMatchObject({ total: 3 });
-    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. His one flights task is done in this model, which lifts the crew average.
-    expect(r.percent).toBe(62);
+    expect(of('Alex')).toMatchObject({ done: 2, total: 3 });
+    expect(of('Brittany')).toMatchObject({ done: 0, total: 1 });
+    expect(of('Lazza')).toMatchObject({ total: 2 });
+    expect(r.percent).toBe(43);
+  });
+
+  // Changed deliberately (Brittany 2026-12-16): without flights nobody owns anything before a route; no route is not ready, a route with nothing left is.
+  it('with no route the crew is not ready (0, not 100); with a route and nothing left to own it is 100', () => {
+    const none = crewReadiness({ state: pins([]), plan: null, model: model([], ['Alex']) });
+    expect(none.percent).toBe(0);
+    expect(none.people.every(p => p.total === 0)).toBe(true);
+    const settled = crewReadiness({ state: { ...pins([]), stays: { ...pins([]).stays!, admin: { ...pins([]).stays!.admin } } }, plan: { ...plan, days: [] }, model: model([]) });
+    expect(settled.percent).toBe(100);
+  });
+
+  it('with no route (none yet, or a late vote reopened it) the mission is not done: spy mode stays on', () => {
+    expect(spyActive({ state: pins([]), plan: null, model: model([]) })).toBe(true);
   });
 });
 
 describe('nextMove', () => {
   const DEADLINE = booking('book:train', { label: 'Train', bookBy: '2026-11-25' });
 
-  it('puts a booking deadline before a scout duty before flights', () => {
+  // Changed deliberately (Brittany 2026-12-16): flights are off To do, so missing flights is never the next move.
+  it('puts a booking deadline before a scout duty, and never asks for flights', () => {
     const state = pins([], { Colombo: 'Lazza' });
     expect(nextMove('Lazza', input(state, model([DEADLINE], ['Lazza'])))).toMatchObject({ file: 'supply', id: 'book:train', deadline: '2026-11-25' });
     expect(nextMove('Lazza', input(state, model([], ['Lazza'])))).toMatchObject({ file: 'stays' });
-    expect(nextMove('Lazza', input(pins(AREAS5), model([], ['Lazza'])))).toMatchObject({ file: 'touchdown' });
+    expect(nextMove('Lazza', input(pins(AREAS5), model([], ['Lazza'])))).toBeNull();
   });
 
   it('picks the earliest deadline, skips one that is not open yet and one someone else owns', () => {
@@ -195,13 +211,15 @@ describe('an empty file', () => {
     expect(stays).toMatchObject({ total: 0, complete: false });
     expect(supply).toMatchObject({ total: 0, complete: false });
     expect(spyActive(input(pins(AREAS5), model([])))).toBe(false);
-    expect(spyActive(input(pins(AREAS5), model([], ['Antek'])))).toBe(true);
+    // Changed deliberately (Brittany 2026-12-16): a missing flight no longer holds spy mode (and To do) on.
+    expect(spyActive(input(pins(AREAS5), model([], ['Antek'])))).toBe(false);
   });
 });
 
 describe('spyActive', () => {
-  it('is true while any file is incomplete and false when all three are done', () => {
-    expect(spyActive(input(pins(AREAS5), model([], ['Antek'])))).toBe(true);
+  // Changed deliberately (Brittany 2026-12-16): Flights is not a To do file any more, so only Stays and Bookings count.
+  it('is true while Stays or Bookings is incomplete and false when both are done, whatever the flights', () => {
+    expect(spyActive(input(pins(AREAS5), model([], ['Antek'])))).toBe(false);
     expect(spyActive(input(pins(AREAS5.slice(1)), model()))).toBe(true);
     expect(spyActive(input(pins(AREAS5), model([booking('a')])))).toBe(true);
     expect(spyActive(input(pins(AREAS5), model([booking('a', { status: 'done' })])))).toBe(false);
@@ -270,14 +288,15 @@ describe('on the real release', () => {
     expect(crewReadiness(i).percent).toBe(100);
   });
 
-  it('Antek with no flights: Touchdown is 4 of 5 naming him, spy mode stays on, his next move is his flights', async () => {
+  // Changed deliberately (Brittany 2026-12-16): the Organiser still reads Touchdown, but flights no longer hold spy mode on or make a next move.
+  it('Antek with no flights: Touchdown is 4 of 5 naming him for the Organiser, spy mode is over, and he has no next move', async () => {
     allIn(['Antek']); await tickAll('Alex');
     const { m, state } = await live();
     const i = { state, plan, model: m };
-    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The seed gives Robbie flights, so it is 5 of 6.
+    // Robbie joined as a sixth member and the seed gives him flights, so it is 5 of 6; flights are off To do (Brittany 2026-12-16), so nothing is owed.
     expect(missionFiles(i)[2]).toMatchObject({ done: 5, total: 6, missing: ['Antek'] });
-    expect(spyActive(i)).toBe(true);
-    expect(nextMove('Antek', i)).toMatchObject({ file: 'touchdown', label: 'Add your flights' });
+    expect(spyActive(i)).toBe(false);
+    expect(nextMove('Antek', i)).toBeNull();
   });
 
   it('an unclaimed booking with a deadline outranks Lazza scouting an area; a friend with nothing open gets null', async () => {

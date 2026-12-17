@@ -116,4 +116,11 @@ describe('Route tab', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: `Stays in ${area}` }));
     expect(onOpen).toHaveBeenCalledWith({ sub: 'stays', target: area });
   });
+  // Flights left To do (Brittany 2026-12-16): Route keeps a plain way in, even before anyone has entered a flight.
+  it('a Your flights link opens Flights even when nobody has entered a flight', async () => {
+    const { onOpen, user } = await mount({ today: '2026-11-20' });
+    expect(screen.queryByRole('button', { name: /arrives|leaves/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Your flights' }));
+    expect(onOpen).toHaveBeenCalledWith({ sub: 'flights' });
+  });
 });

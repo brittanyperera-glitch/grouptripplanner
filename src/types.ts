@@ -41,6 +41,8 @@ export const PEOPLE: Person[] = ['Brittany', 'Alex', 'Antek', 'Lazza', 'Saulie',
 // Robbie joined on 2026-12-16, after these five had rated, voted and run the stays vote. Anything that waited for
 // "everyone" before then still means these five, so a late joiner never reopens or flips what they settled.
 export const FOUNDERS: readonly Person[] = ['Brittany', 'Alex', 'Antek', 'Lazza', 'Saulie'];
+/** A member who joined after the plan was made (Robbie): he joins the trip where it is, with no setup steps (Brittany 2026-12-17). */
+export const joinedLate = (p: string): boolean => (PEOPLE as readonly string[]).includes(p) && !(FOUNDERS as readonly string[]).includes(p);
 export const GUESTS = ['Tuktuk', 'Aunty', 'Groom'] as const;
 export type Guest = typeof GUESTS[number];
 export type Player = Person | Guest;
@@ -58,9 +60,13 @@ export type ChoiceKind = 'tier' | 'rerank' | 'knockout' | 'days' | 'pace' | 'sug
 // ref is the item id (tier), the fork id (knockout), the area (suggest) or null.
 export interface ChoiceInput { name: Player; kind: ChoiceKind; ref: string | null; value: unknown }
 export interface ChoiceEntry extends ChoiceInput { id: string; at: string }
-// Trip admin: one row per person, a map of item id to that person's entry. The group sees `done`; price, ref and note are
-// private to the owner in the UI only (one shared trip password means the rows are readable by any key holder).
-export interface AdminEntry { done: boolean; doneAt?: string; price?: string; ref?: string; note?: string }
+// Trip admin: one row per person, a map of item id to that person's entry. price, ref and note are private to the owner in the
+// UI only (one shared trip password means the rows are readable by any key holder). The rest is the writer's part of the crew's
+// shared record: the tick (`at`) and the text (`textAt`) are each the latest of their kind across all rows (lib/tripadmin.ts).
+export interface AdminEntry {
+  done: boolean; doneAt?: string; price?: string; ref?: string; note?: string;
+  at?: string; tickedBy?: Player; label?: string; details?: string; textAt?: string; textBy?: Player; removed?: boolean; createdAt?: string; kind?: 'todo';
+}
 export type AdminItems = Record<string, AdminEntry>;
 export interface TripAdminRow { name: Player; items: AdminItems; updatedAt: string }
 export type TripAdminState = Partial<Record<Player, TripAdminRow>>;

@@ -292,16 +292,23 @@ test('a day picked on Route survives Guide, back to Route, and two phone Backs',
   await expect(page.getByRole('button', { name: /Day 3/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('Bookings opened from the board keeps the tab bar and phone Back returns to the board', async ({ page }) => {
+// Changed deliberately (Brittany 2026-12-16): Bookings is a checklist on To do now, with no Bookings card to open; the screen opens
+// from a booking on Route's day card, and the phone Back returns to Route.
+test('Bookings opened from a day on Route keeps the tab bar and phone Back returns to Route', async ({ page }) => {
   await openApp(page);
   await page.getByRole('tab', { name: 'To do' }).click();
-  await expect(page.getByRole('heading', { name: 'To do' })).toBeVisible();
-  await expect(page.getByRole('tablist')).toBeVisible();
-  await page.getByRole('button', { name: /^Bookings/ }).click();
+  await expect(page.getByRole('region', { name: 'Bookings' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Bookings/ })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Route' }).click();
+  const doors = page.getByRole('list', { name: 'Day bookings' }).getByRole('button');
+  const chips = page.getByRole('group', { name: 'Days' }).getByRole('button');
+  for (let d = 0; d < await chips.count() && await doors.count() === 0; d++) await chips.nth(d).click();
+  await doors.first().click();
   await expect(page.getByRole('heading', { name: 'Bookings' })).toBeVisible();
   await expect(page.getByRole('tablist')).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'To do' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bookings' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Route' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tablist')).toBeVisible();
 });
 

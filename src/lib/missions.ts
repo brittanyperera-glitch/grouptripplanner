@@ -1,5 +1,5 @@
 import type { TripModel } from '../screens/useTripModel';
-import { PEOPLE } from '../types';
+import { joinedLate, PEOPLE } from '../types';
 import type { AppState, Person, Plan } from '../types';
 import { DAY_MONTH } from './dates';
 import { NAMES } from './names';
@@ -43,6 +43,9 @@ export function stayAreas({ state, plan }: MissionInput) {
   });
 }
 
+/** Flights still owed: a late joiner's are his own business, so his missing flights never reopen the crew's missions. */
+export const owedFlights = (i: MissionInput): Person[] => i.model.missing.flights.filter(p => !joinedLate(p));
+
 export function missionFiles(i: MissionInput): MissionFileInfo[] {
   const areas = stayAreas(i);
   const { bookings, missing } = i.model;
@@ -52,29 +55,30 @@ export function missionFiles(i: MissionInput): MissionFileInfo[] {
   const done = bookings.length - todo.length;
   const unclaimed = todo.filter(b => b.owner === null).length;
   const due = toBook.flatMap(b => (b.bookBy ? [b.bookBy] : [])).sort()[0];
-  const landed = PEOPLE.length - missing.flights.length;
+  const owed = owedFlights(i);
+  const crew = PEOPLE.filter(p => !joinedLate(p) || !missing.flights.includes(p)).length;
+  const landed = crew - owed.length;
   const file = (id: MissionId, title: string, d: number, total: number, status: string, extra: Partial<MissionFileInfo> = {}): MissionFileInfo =>
     ({ id, title, done: d, total, complete: total > 0 && d >= total, status, ...extra });
   return [
     file('stays', NAMES.stays, decided, areas.length, `${decided} of ${areas.length} decided`),
     file('supply', NAMES.bookings, done, bookings.length, `${done} of ${bookings.length} secured${unclaimed ? ` · ${unclaimed} unclaimed` : ''}`,
       { unclaimed, ...(due ? { tag: { text: `Book by ${DAY_MONTH.format(new Date(`${due}T00:00:00Z`))}`, tone: 'warn' as const } } : {}) }),
-    file('touchdown', NAMES.flights, landed, PEOPLE.length, missing.flights.length ? `Waiting on ${andList(missing.flights)}` : 'Everyone is down',
-      { missing: missing.flights, tag: { text: `${landed} of ${PEOPLE.length} in`, tone: 'dim' } }),
+    file('touchdown', NAMES.flights, landed, crew, owed.length ? `Waiting on ${andList(owed)}` : 'Everyone is down',
+      { missing: owed, tag: { text: `${landed} of ${crew} in`, tone: 'dim' } }),
   ];
 }
 
-/** Each person's own missions: their flights, the areas they scout, the bookings they own. Unclaimed bookings are nobody's yet. */
+/** Each person's own missions: the areas they scout, the bookings they own. Unclaimed bookings are nobody's yet; flights are off To do (Brittany 2026-12-16). */
 export function crewReadiness(i: MissionInput): { people: { name: Person; done: number; total: number }[]; percent: number } {
   const areas = stayAreas(i);
   const people = PEOPLE.map(name => {
     const scouted = areas.filter(a => a.scout === name);
     const owned = i.model.bookings.filter(b => b.owner === name);
-    const flights = i.model.missing.flights.includes(name) ? 0 : 1;
-    return { name, done: flights + scouted.filter(a => !a.duty).length + owned.filter(b => b.status === 'done').length, total: 1 + scouted.length + owned.length };
+    return { name, done: scouted.filter(a => !a.duty).length + owned.filter(b => b.status === 'done').length, total: scouted.length + owned.length };
   });
   const sum = (k: 'done' | 'total') => people.reduce((n, p) => n + p[k], 0);
-  return { people, percent: Math.round((100 * sum('done')) / sum('total')) };
+  return { people, percent: sum('total') ? Math.round((100 * sum('done')) / sum('total')) : i.plan ? 100 : 0 };
 }
 
 // A game-feel choice, not data: the share of a person's own tasks done (in percent) that reaches Level 2, 3 and 4.
@@ -90,19 +94,24 @@ export const toNextLevel = (done: number, total: number): number | null => {
 export const bookingRank = (b: { bookBy: string | null; id: string; owner: Person | null }, me: Person) =>
   `${b.bookBy ? `0${b.bookBy}` : `1${b.id === 'book:train' ? 0 : 1}`}${b.owner === me ? 0 : 1}`;
 
-/** One most urgent open task for this person: a booking, then their scout duty, then their flights. */
+/** One most urgent open task for this person: a booking, then their scout duty. */
 export function nextMove(me: Person, i: MissionInput): Move | null {
   const due = i.model.bookings
     .filter(b => bookable(b) && (b.owner === null || b.owner === me))
     .sort((a, b) => (bookingRank(a, me) < bookingRank(b, me) ? -1 : 1))[0];
   if (due) return { file: 'supply', id: due.id, ...(due.bookBy ? { deadline: due.bookBy } : {}), label: `${due.owner ? 'Book' : 'Claim'} ${due.label}` };
   const dry = stayAreas(i).find(a => a.scout === me && a.duty);
-  if (dry) return { file: 'stays', id: dry.area, label: `Find ${dry.what} for ${dry.area}` };
-  return i.model.missing.flights.includes(me) ? { file: 'touchdown', label: 'Add your flights' } : null;
+  return dry ? { file: 'stays', id: dry.area, label: `Find ${dry.what} for ${dry.area}` } : null;
 }
 
-/** Spy mode lasts only while a mission file with work in it is open; an empty file would otherwise hold it on forever. */
-export const spyActive = (i: MissionInput): boolean => missionFiles(i).some(f => f.total > 0 && !f.complete);
+/**
+ * Spy mode lasts only while a To do file with work in it is open; an empty file would otherwise hold it on forever. Touchdown
+ * is the Organiser's only. With no final route (none yet, or a late vote reopened it) the mission is not done.
+ */
+export const spyActive = (i: MissionInput): boolean => i.plan === null || missionFiles(i).some(f => f.id !== 'touchdown' && f.total > 0 && !f.complete);
 
-/** The game parts (levels, stamps, board): on whenever spy mode is, and kept on once a route exists, so finishing the last task does not switch the look. */
-export const gameOn = (i: MissionInput): boolean => i.plan !== null || spyActive(i);
+/**
+ * The game parts (levels, stamps, board): on once a route exists, so finishing the last task does not switch the look, and
+ * before it only while a file (flights included) has work open. Not spyActive: that is always true before a route.
+ */
+export const gameOn = (i: MissionInput): boolean => i.plan !== null || missionFiles(i).some(f => f.total > 0 && !f.complete);

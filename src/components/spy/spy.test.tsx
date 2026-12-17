@@ -127,6 +127,13 @@ describe('the kit on real mission data', () => {
     expect(screen.getByText('Done')).toBeTruthy();
   });
 
+  // Review 2026-12-17: an agent with nothing to own shows an empty bar, as Level 1 says.
+  it('an agent with no tasks has a bar and a level that agree', () => {
+    render(<CrewRing percent={0} people={[{ name: 'Alex', done: 0, total: 0 }]} />);
+    expect(screen.getByText('L1')).toBeTruthy();
+    expect((document.querySelector('.spy-bar span') as HTMLElement).style.width).toBe('0%');
+  });
+
   it('the crew ring shows the crew percent and each agent level', () => {
     const r = crewReadiness(input);
     render(<CrewRing percent={r.percent} people={r.people} />);
@@ -138,10 +145,11 @@ describe('the kit on real mission data', () => {
 
   it('the next move names the task, the agent and the way to the next level, and starts on tap', () => {
     const start = vi.fn();
-    const move = nextMove('Antek', input)!;
-    render(<NextMove me="Antek" move={move} done={1} total={5} onStart={start} />);
-    expect(screen.getByText('Add your flights')).toBeTruthy();
-    expect(screen.getByText('Agent Antek · Level 1 · 1 task to Level 2')).toBeTruthy();
+    // Changed deliberately (Brittany 2026-12-16): flights are never a next move, so Alex's own open booking is.
+    const move = nextMove('Alex', input)!;
+    render(<NextMove me="Alex" move={move} done={1} total={5} onStart={start} />);
+    expect(screen.getByText('Book Train')).toBeTruthy();
+    expect(screen.getByText('Agent Alex · Level 1 · 1 task to Level 2')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Start mission' }));
     expect(start).toHaveBeenCalledWith(move);
   });

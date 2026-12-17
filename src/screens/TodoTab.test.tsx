@@ -59,17 +59,16 @@ describe('To do board', () => {
     expect(screen.queryByRole('button', { name: 'Group trip' })).toBeNull();
   });
 
-  it('the Stays card reads You: Pick your top 2, the others You: nothing to do, each with a Group line', async () => {
+  // Changed deliberately (Brittany 2026-12-16): Flights is off To do and Bookings is a checklist on the tab, so the Stays card is the one file card left.
+  it('the Stays card reads You: Pick your top 2 with a Group line; there is no Bookings or Flights card', async () => {
     seed({ open: true });
     mount([top2]);
-    const card = (name: RegExp) => screen.findByRole('button', { name });
-    const stays = await card(/Stays/), bookings = await card(/Bookings/), flights = await card(/Flights/);
+    const stays = await screen.findByRole('button', { name: /Stays/ });
     expect(within(stays).getByText('You: Pick your top 2')).toBeInTheDocument();
-    expect(within(bookings).getByText('You: nothing to do')).toBeInTheDocument();
-    expect(within(flights).getByText('You: nothing to do')).toBeInTheDocument();
     expect(within(stays).getByText(/^Group: \d+ of \d+ decided$/)).toBeInTheDocument();
-    expect(within(bookings).getByText(/^Group: \d+ of \d+ secured/)).toBeInTheDocument();
-    expect(within(flights).getByText('Group: Everyone is down')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Flights/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Bookings/ })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Everyone is down|Add your flights/);
   });
 
   it('the Stays card reads You: nothing to do for someone locked and waiting (no stays task)', async () => {
@@ -79,13 +78,12 @@ describe('To do board', () => {
     expect(screen.getByText('All clear')).toBeInTheDocument();
   });
 
-  it('a card opens its screen: Stays, Bookings, Flights', async () => {
+  // Changed deliberately (Brittany 2026-12-16): only the Stays card is left to open.
+  it('the Stays card opens its screen', async () => {
     seed({ open: true });
     const { onOpen } = mount([]);
     await userEvent.click(await screen.findByRole('button', { name: /Stays/ }));
-    await userEvent.click(screen.getByRole('button', { name: /Bookings/ }));
-    await userEvent.click(screen.getByRole('button', { name: /Flights/ }));
-    expect(onOpen.mock.calls).toEqual([[{ sub: 'stays' }], [{ sub: 'bookings' }], [{ sub: 'flights' }]]);
+    expect(onOpen.mock.calls).toEqual([[{ sub: 'stays' }]]);
   });
 
   it('For fun lists the not-owed tasks and opens one on tap, and is absent when there are none', async () => {
@@ -100,12 +98,13 @@ describe('To do board', () => {
     expect(screen.queryByText('For fun')).toBeNull();
   });
 
-  it('with every mission done it stays a stamped board: three Done stamps, no plain fallback', async () => {
+  // Changed deliberately (Brittany 2026-12-16): one file card (Stays) is left, so one Done stamp.
+  it('with every mission done it stays a stamped board: a Done stamp, no plain fallback', async () => {
     seed();
     mount([]);
     expect(await screen.findByRole('heading', { name: 'To do' })).toBeInTheDocument();
     expect(document.querySelector('.spy')).not.toBeNull();
-    expect(document.querySelectorAll('.spy-mission .spy-stamp')).toHaveLength(3);
+    expect(document.querySelectorAll('.spy-mission .spy-stamp')).toHaveLength(1);
     expect(screen.queryByText('Every mission is done.')).toBeNull();
     expect(document.querySelector('.spyhq-plain')).toBeNull();
   });
@@ -126,12 +125,149 @@ describe('To do board', () => {
     expect(await screen.findByRole('heading', { name: 'To do' })).toBeInTheDocument();
     expect(screen.getByText('Your next move')).toBeInTheDocument();
     expect(screen.getByText('Your files')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Stays/ })).toBeInTheDocument();
+    // Changed deliberately (Brittany 2026-12-16): the Stays checklist adds "Open Stays: <area>" buttons, so the card is matched by its leading title.
+    expect(screen.getByRole('button', { name: /^Stays/ })).toBeInTheDocument();
     expect(screen.getByText(/^Agent Aunty · Level 1 · 1 task to Level 2$/)).toBeInTheDocument();
     cleanup();
     seed({ open: true });
     mount([top2]);
     expect(await screen.findByText('Your files')).toBeInTheDocument();
     expect(screen.getByText('Your next move')).toBeInTheDocument();
+  });
+});
+
+// Brittany 2026-12-16: "remove flights from to dos. bookings should be us editable and us checkboxable with added details. same with stays. and have a general addable to do list".
+describe('To do checklists: Bookings, Stays, General', () => {
+  const stored = (name: Player) => JSON.parse(localStorage.getItem(`tp:tripadmin:${name}`) ?? 'null') as { items: Record<string, Record<string, unknown>> } | null;
+  const list = (name: 'Bookings' | 'Stays' | 'General') => screen.findByRole('region', { name });
+  const rowOf = (label: string) => screen.getByText(label).closest('li')!;
+  const TRAIN = 'Nanu Oya to Ella train';
+  const claimTrain = (owner: Person) => put('tp:claims', { 'book:train': { itemId: 'book:train', owner, updatedAt: AT } });
+
+  it('shows the three checklists inline, with the plan\'s bookings and its decided stays, and no Flights', async () => {
+    seed({ open: true });
+    mount([]);
+    const bookings = await list('Bookings');
+    expect(within(bookings).getAllByRole('checkbox').map(b => b.getAttribute('aria-label')).sort())
+      .toEqual(['Kitulgala white water rafting', 'Ministry of Crab dinner', TRAIN, 'Sigiriya Rock']);
+    const stays = await list('Stays');
+    expect(within(stays).getAllByRole('checkbox').map(b => b.getAttribute('aria-label'))).toEqual(areas.map(a => `Stay in ${a}`));
+    expect(await list('General')).toBeInTheDocument();
+    expect(screen.queryByText(/flights/i)).toBeNull();
+  });
+
+  it('anyone ticks a booking someone else claimed, and can untick it again', async () => {
+    seed({ open: true });
+    claimTrain('Alex');
+    mount([]);
+    const box = async () => within(await list('Bookings')).getByRole('checkbox', { name: TRAIN });
+    await userEvent.click(await box());
+    await waitFor(() => expect(stored('Lazza')?.items['book:train']).toMatchObject({ done: true, tickedBy: 'Lazza' }));
+    expect(await box()).toHaveAttribute('aria-checked', 'true');
+    expect(rowOf(TRAIN)).toHaveTextContent('Lazza');
+    await userEvent.click(await box());
+    await waitFor(() => expect(stored('Lazza')?.items['book:train']?.done).toBe(false));
+    expect(await box()).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('an untick written later by someone else wins over an earlier tick in another row', async () => {
+    seed({ open: true });
+    put('tp:tripadmin:Alex', { name: 'Alex', items: { 'book:train': { done: true, doneAt: '2026-12-10T09:00:00Z', at: '2026-12-10T09:00:00Z', tickedBy: 'Alex' } }, updatedAt: AT });
+    put('tp:tripadmin:Saulie', { name: 'Saulie', items: { 'book:train': { done: false, at: '2026-12-11T09:00:00Z' } }, updatedAt: AT });
+    mount([]);
+    expect(within(await list('Bookings')).getByRole('checkbox', { name: TRAIN })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('a rename and details saved by one person are what another person sees', async () => {
+    seed({ open: true, me: 'Alex' });
+    const { view } = mount([]);
+    await list('Bookings');
+    await userEvent.click(screen.getByRole('button', { name: `Details: ${TRAIN}` }));
+    const name = screen.getByLabelText('Name'), details = screen.getByLabelText('Details');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Early train to Ella');
+    await userEvent.type(details, 'Carriage B, seats 12 to 16');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(stored('Alex')?.items['book:train']).toMatchObject({ label: 'Early train to Ella', details: 'Carriage B, seats 12 to 16' }));
+    view.unmount();
+    localStorage.setItem('tp:me', 'Saulie');
+    mount([]);
+    const bookings = await list('Bookings');
+    expect(within(bookings).getByRole('checkbox', { name: 'Early train to Ella' })).toBeInTheDocument();
+    expect(within(bookings).getByText('Carriage B, seats 12 to 16')).toBeInTheDocument();
+  });
+
+  // Changed deliberately (Brittany 2026-12-16, review): a private note is never put in the shared Details box; its owner sees it read-only, and a rename does not publish it.
+  it('a legacy tick still shows done; a legacy private note shows only to its owner, read-only, and saving a rename does not share it', async () => {
+    seed({ open: true, me: 'Alex' });
+    put('tp:tripadmin:Alex', { name: 'Alex', items: { 'book:train': { done: true, doneAt: '2026-11-01T08:00:00Z', note: 'window seat', price: 'GBP 9' } }, updatedAt: AT });
+    const { view } = mount([]);
+    const bookings = await list('Bookings');
+    expect(within(bookings).getByRole('checkbox', { name: TRAIN })).toHaveAttribute('aria-checked', 'true');
+    expect(within(rowOf(TRAIN)).getByText('Only you see this: window seat · GBP 9')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: `Details: ${TRAIN}` }));
+    expect(screen.getByLabelText('Details')).toHaveValue('');
+    await userEvent.clear(screen.getByLabelText('Name'));
+    await userEvent.type(screen.getByLabelText('Name'), 'Early train');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(stored('Alex')?.items['book:train']).toMatchObject({ label: 'Early train', details: '', note: 'window seat' }));
+    expect(within(rowOf('Early train')).getByText('Only you see this: window seat · GBP 9')).toBeInTheDocument();
+    view.unmount();
+    localStorage.setItem('tp:me', 'Saulie');
+    mount([]);
+    await list('Bookings');
+    await userEvent.click(screen.getByRole('button', { name: 'Details: Early train' }));
+    expect(screen.getByLabelText('Details')).toHaveValue('');
+    expect(document.body.textContent).not.toMatch(/window seat|GBP 9/);
+  });
+
+  // Review 2026-12-17: Remove always has room and frees it; a tick on a full row is refused with what to do about it.
+  it('on a row at the size limit Remove still works, and a refused tick says what frees space', async () => {
+    seed({ open: true, me: 'Alex' });
+    const T = '2026-12-17T09:00:00.000Z';
+    const big = (i: number) => ({ done: true, doneAt: T, at: T, tickedBy: 'Alex', kind: 'todo', label: `Big ${i} ${'x'.repeat(110)}`, details: 'y'.repeat(300), textAt: T, textBy: 'Alex', createdAt: T });
+    put('tp:tripadmin:Alex', { name: 'Alex', updatedAt: AT, items: Object.fromEntries(Array.from({ length: 29 }, (_, i) => [`todo:${i}`, big(i)])) });
+    mount([]);
+    await list('Bookings');
+    await userEvent.click(within(await list('Bookings')).getByRole('checkbox', { name: TRAIN }));
+    expect(await within(rowOf(TRAIN)).findByText(/Not saved: too much is stored under your name\. Remove a to do you added or shorten details you wrote/)).toBeInTheDocument();
+    expect(stored('Alex')?.items['book:train']).toBeUndefined();
+    const general = await list('General');
+    const first = within(general).getAllByRole('checkbox')[0].getAttribute('aria-label')!;
+    await userEvent.click(within(general).getByRole('button', { name: `Details: ${first}` }));
+    await userEvent.click(within(general).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(stored('Alex')?.items['todo:0']).toEqual({ done: false, removed: true }));
+    await userEvent.click(within(await list('Bookings')).getByRole('checkbox', { name: TRAIN }));
+    await waitFor(() => expect(stored('Alex')?.items['book:train']).toMatchObject({ done: true }));
+  });
+
+  it('a general to do is added, ticked and removed, and stays in the stored row', async () => {
+    seed({ open: true });
+    mount([]);
+    const general = await list('General');
+    await userEvent.type(within(general).getByLabelText('New to do'), 'Buy sim cards');
+    await userEvent.click(within(general).getByRole('button', { name: 'Add' }));
+    const box = await within(general).findByRole('checkbox', { name: 'Buy sim cards' });
+    expect(within(general).getByLabelText('New to do')).toHaveValue('');
+    const id = Object.keys(stored('Lazza')!.items).find(k => k.startsWith('todo:'))!;
+    expect(stored('Lazza')!.items[id]).toMatchObject({ kind: 'todo', label: 'Buy sim cards', done: false });
+    await userEvent.click(box);
+    await waitFor(() => expect(stored('Lazza')!.items[id]).toMatchObject({ done: true }));
+    await userEvent.click(within(general).getByRole('button', { name: 'Details: Buy sim cards' }));
+    await userEvent.click(within(general).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(within(general).queryByRole('checkbox', { name: 'Buy sim cards' })).toBeNull());
+    // Changed deliberately (Brittany 2026-12-16, review): Remove leaves a small tombstone so it frees space.
+    expect(stored('Lazza')!.items[id]).toEqual({ done: false, removed: true });
+  });
+
+  it('an area with no decided stay is a waiting row that opens Stays', async () => {
+    seed({ open: true });
+    put('tp:staysadmin', { pins: areas.slice(1).map(a => ({ area: a, suggestionId: `s-${a}-1`, at: AT })), scouts: {}, closed: [] });
+    put('tp:placesug', areas.slice(1).map(stay));
+    const { onOpen } = mount([]);
+    const stays = await list('Stays');
+    expect(within(stays).queryByRole('checkbox', { name: `Stay in ${areas[0]}` })).toBeNull();
+    await userEvent.click(within(stays).getByRole('button', { name: `Open Stays: ${areas[0]}` }));
+    expect(onOpen).toHaveBeenCalledWith({ sub: 'stays', target: areas[0] });
   });
 });

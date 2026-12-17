@@ -19,6 +19,7 @@ import type { Overlay } from './lib/overlay';
 import { normaliseSub, normaliseTab, releasedTabs } from './lib/tabs';
 import type { ReleasedTab } from './lib/tabs';
 import { nextTask, owedCount, tasksFor } from './lib/todo';
+import { generalOpen } from './lib/tripadmin';
 import type { Open, SubId, Task } from './lib/todo';
 import { removeId, setTier } from './lib/ranking';
 import Awards from './screens/Awards';
@@ -75,7 +76,7 @@ import { clearTripKey, readTripKey } from './store/tripKey';
 import { clearLocalProgress } from './store/fresh';
 import { isLocalStoreKey } from './store/local';
 import { useGroupResult, usePersonPlan } from './workers/usePlan';
-import { AREAS, emptyRanking, FOUNDERS, GUESTS, isGuest, PEOPLE } from './types';
+import { AREAS, emptyRanking, FOUNDERS, GUESTS, isGuest, joinedLate, PEOPLE } from './types';
 import type { Area, Genre, GroupResult, Item, Pace as PaceT, Person, Player, Ranking, Response, Store, Tier } from './types';
 
 type Step = 'days' | 'pace' | 'howto' | 'rate' | 'knockouts' | 'tabs';
@@ -122,7 +123,8 @@ function ReleasedWatch({ group, awardsUnseen, onFacts }: { group: GroupResult; a
   const ideasPending = new Set(state.suggestions.filter(s => s.status === 'pending').map(ideaKey)).size;
   const bingoMade = !!(me && state.stays?.crew[me]?.bingo?.some(c => c.squares.some(s => s.text.trim() !== '')));
   const tasks = useMemo(() => (me ? tasksFor(me as Person, input, { bingoMade, awardsUnseen, ideasPending }) : []), [me, input, bingoMade, awardsUnseen, ideasPending]);
-  const crewOwes = spyActive(input);
+  // An open General to do keeps To do on the trip, but only the missions decide the finale.
+  const crewOwes = spyActive(input) || generalOpen(state);
   const tripStarted = model.start !== null && model.today >= model.start;
   const due = finaleDue(me, input);
   useEffect(() => { onFacts({ tasks, crewOwes, tripStarted, due }); }, [tasks, crewOwes, tripStarted, due, onFacts]);
@@ -461,7 +463,8 @@ function Flow({ me, say, onStartOver }: { me: Player; say: Say; onStartOver(): v
   const arrivedSubmitted = useRef(draft.submitted).current;
   // Awards open on their own first; the walkthrough follows with whatever is still to do.
   const walkEligible = arrivedSubmitted && !isGuest(me) && walkShould(todo, today, walkDay);
-  const revealDue = releaseKey !== null && revealSeen !== releaseKey && !!group?.final && group.locked;
+  // A late joiner arrives after the plan was made: he lands on the trip, not on its reveal.
+  const revealDue = releaseKey !== null && revealSeen !== releaseKey && !!group?.final && group.locked && !joinedLate(me);
   // A slow plan worker can finish after someone has opened a page (Trip admin): the reveal waits for the next visit rather than pulling them out.
   const revealWaived = useRef(false);
   if (overlay && !revealDue && releaseKey !== null && revealSeen !== releaseKey) revealWaived.current = true;

@@ -43,34 +43,40 @@ beforeEach(() => { localStorage.clear(); window.location.hash = ''; });
 afterEach(() => { cleanup(); vi.useRealTimers(); window.location.hash = ''; });
 
 const tabNamed = (name: RegExp) => screen.findByRole('tab', { name });
+// Flights left To do (Brittany 2026-12-16); Route's Your flights link is the way in.
+const flightsFromRoute = async () => {
+  await userEvent.click(await tabNamed(/^Route/));
+  await userEvent.click(await screen.findByRole('button', { name: 'Your flights' }));
+};
 
 describe('released app, Route and To do tabs', () => {
-  it('To do shows the board while a task is open; the Flights card opens the flights screen with the tab bar still there', async () => {
+  // Changed deliberately (Brittany 2026-12-16): To do has no Flights card; Flights opens from Route and Back returns there.
+  it('To do shows the board while a task is open, with no Flights card; Route opens the flights screen with the tab bar still there', async () => {
     seed('Lazza', true);
     render(<App />);
     await userEvent.click(await tabNamed(/^To do/));
     expect(await screen.findByRole('heading', { name: 'To do' })).toBeInTheDocument();
     expect(document.querySelector('.mt-seg')).toBeNull();
     expect(screen.queryByRole('list', { name: 'Days' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /Flights/ }));
+    expect(screen.queryByRole('button', { name: /Flights/ })).toBeNull();
+    await flightsFromRoute();
     expect(await screen.findByRole('heading', { name: 'Flights' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'To do' })).toBeNull();
     expect(screen.getByRole('tablist')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Back/ }));
-    expect(await screen.findByRole('heading', { name: 'To do' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Flights' })).toBeNull());
+    expect(screen.getByRole('tab', { name: /^Route/ })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('the Stays and Bookings cards open sub-screens over To do, each with a Back that names To do', async () => {
+  // Changed deliberately (Brittany 2026-12-16): Bookings is a checklist on To do now, so the Stays card is the one sub-screen door left there.
+  it('the Stays card opens a sub-screen over To do with a Back that names To do; there is no Bookings card', async () => {
     seed('Lazza', true);
     render(<App />);
     await userEvent.click(await tabNamed(/^To do/));
-    await userEvent.click(await screen.findByRole('button', { name: /Stays/ }));
+    expect(await screen.findByRole('region', { name: 'Bookings' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Bookings/ })).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: /Stays.*decided/ }));
     expect(await screen.findByRole('button', { name: /Back to To do/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^To do/ })).toHaveAttribute('aria-selected', 'true');
-    await userEvent.click(screen.getByRole('button', { name: /Back to To do/ }));
-    await userEvent.click(await screen.findByRole('button', { name: /^Bookings/ }));
-    expect(await screen.findByRole('heading', { name: 'Bookings' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Back to To do/ })).toBeInTheDocument();
   });
 
   it('with every mission done, inside the trip dates, Route shows today\'s card with the strip and map, and there is no To do tab', async () => {
@@ -83,6 +89,22 @@ describe('released app, Route and To do tabs', () => {
     expect(screen.getByRole('button', { name: /Day 3/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('button', { name: 'Replay mission' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Group trip' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /^To do/ })).toBeNull();
+  });
+
+  // Review 2026-12-17: an open General to do keeps To do on a trip day, so it can still be ticked and new ones added; a ticked one does not.
+  it('with every mission done inside the trip dates, an open General to do keeps the To do tab, and a ticked one does not', async () => {
+    clock('2026-12-10T08:00:00Z');
+    seed('Lazza', false);
+    const todo = (done: boolean) => put('tp:tripadmin:Alex', { name: 'Alex', updatedAt: AT, items: { 'todo:sim': { done, ...(done ? { doneAt: AT, at: AT, tickedBy: 'Alex' } : {}), kind: 'todo', label: 'Buy sim cards', createdAt: AT, textAt: AT, textBy: 'Alex' } } });
+    todo(false);
+    render(<App />);
+    await userEvent.click(await tabNamed(/^To do/));
+    expect(await screen.findByRole('checkbox', { name: 'Buy sim cards' })).toBeInTheDocument();
+    cleanup();
+    todo(true);
+    render(<App />);
+    await screen.findByLabelText('Today');
     expect(screen.queryByRole('tab', { name: /^To do/ })).toBeNull();
   });
 
@@ -125,6 +147,29 @@ describe('released app, Route and To do tabs', () => {
     render(<App />);
     expect((await screen.findAllByRole('tab'))[0]).toHaveAccessibleName(/^Route/);
     expect(screen.queryByText(/How many days/i)).toBeNull();
+  });
+
+  it('Robbie joining mid-trip on a fresh phone lands on the trip: no plan reveal, no flights task, no To do tab', async () => {
+    clock('2026-12-10T08:00:00Z');
+    seed('Robbie', false);
+    localStorage.removeItem('tp:resp:Robbie');
+    localStorage.removeItem('tp:reveal-seen');
+    localStorage.removeItem(SEEN_KEY);
+    put('tp:travellers', Object.fromEntries(PEOPLE.filter(p => p !== 'Robbie').map(p => [p, { name: p, arriveLocal: '2026-12-08T09:00', arriveFlight: null, departLocal: '2026-12-16T09:00', departFlight: null, updatedAt: AT }])));
+    render(<App />);
+    expect(await screen.findByLabelText('Today')).toBeInTheDocument();
+    expect(screen.queryByText(/THE PLAN IS IN/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Go to the trip' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /^To do/ })).toBeNull();
+  });
+
+  it('Robbie having no flights does not reopen the crew\'s missions: mid-trip Lazza still has no To do tab', async () => {
+    clock('2026-12-10T08:00:00Z');
+    seed('Lazza', false);
+    put('tp:travellers', Object.fromEntries(PEOPLE.filter(p => p !== 'Robbie').map(p => [p, { name: p, arriveLocal: '2026-12-08T09:00', arriveFlight: null, departLocal: '2026-12-16T09:00', departFlight: null, updatedAt: AT }])));
+    render(<App />);
+    expect(await screen.findByLabelText('Today')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^To do/ })).toBeNull();
   });
 
   it('the route is the first tab, not a link inside the board', async () => {
@@ -190,22 +235,26 @@ describe('released app, Me and the task doors', () => {
     render(<App />);
     await userEvent.click(await tabNamed(/^Me/));
   };
-  it('offers Organiser under Me to Brittany only and the Flights card on To do to everyone, never safe house', async () => {
+  // Changed deliberately (Brittany 2026-12-16): "remove flights from to dos", so no one gets a Flights card on To do.
+  it('offers Organiser under Me to Brittany only and no Flights card on To do to anyone, never safe house', async () => {
     await meTab('Brittany');
     expect(screen.getByRole('button', { name: 'Organiser' })).toBeInTheDocument();
     await userEvent.click(await tabNamed(/^To do/));
-    expect(screen.getByRole('button', { name: /Flights/ })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'General' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Flights/ })).toBeNull();
     expect(document.body.textContent).not.toMatch(/safe house/i);
     cleanup(); localStorage.clear();
     await meTab('Alex');
     expect(screen.queryByRole('button', { name: 'Organiser' })).toBeNull();
     await userEvent.click(await tabNamed(/^To do/));
-    expect(screen.getByRole('button', { name: /Flights/ })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'General' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Flights/ })).toBeNull();
     expect(document.body.textContent).not.toMatch(/safe house/i);
   });
-  it('the Flights card opens the flights screen and the tab bar stays', async () => {
+  // Changed deliberately (Brittany 2026-12-16): Flights opens from Route, not a To do card.
+  it('Route opens the flights screen and the tab bar stays', async () => {
     await toDo('Alex');
-    await userEvent.click(screen.getByRole('button', { name: /Flights/ }));
+    await flightsFromRoute();
     expect(await screen.findByRole('heading', { name: 'Flights' })).toBeInTheDocument();
     expect(screen.getByRole('tablist')).toBeInTheDocument();
   });
@@ -243,11 +292,11 @@ describe('released app, deep link, Back and the loading plan', () => {
     expect(screen.getByRole('tab', { name: /^Route/ })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it.each([['the open tab', 'To do'], ['another tab', 'Me']])('tapping %s while Flights is open closes it (%s)', async (_which, tab) => {
+  // Changed deliberately (Brittany 2026-12-16): Flights opens from Route now, so Route is the open tab.
+  it.each([['the open tab', 'Route'], ['another tab', 'Me']])('tapping %s while Flights is open closes it (%s)', async (_which, tab) => {
     seed('Lazza', true);
     render(<App />);
-    await userEvent.click(await tabNamed(/^To do/));
-    await userEvent.click(screen.getByRole('button', { name: /Flights/ }));
+    await flightsFromRoute();
     expect(await screen.findByRole('heading', { name: 'Flights' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: new RegExp(`^${tab}`) }));
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Flights' })).toBeNull());
@@ -255,22 +304,22 @@ describe('released app, deep link, Back and the loading plan', () => {
     await waitFor(() => expect(history.state?.tpFile).toBeUndefined());
   });
 
+  // Changed deliberately (Brittany 2026-12-16): Flights opens from Route now, so Back lands on Route.
   it('the phone Back button closes Flights onto the tab it was opened from, not another tab or out of the app', async () => {
     seed('Lazza', true);
     render(<App />);
-    await userEvent.click(await tabNamed(/^To do/));
-    await userEvent.click(screen.getByRole('button', { name: /Flights/ }));
+    await flightsFromRoute();
     expect(await screen.findByRole('heading', { name: 'Flights' })).toBeInTheDocument();
     const depth = history.length;
     history.back();
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Flights' })).toBeNull());
-    expect(screen.getByRole('tab', { name: /^To do/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^Route/ })).toHaveAttribute('aria-selected', 'true');
     // The Back link inside the screen leaves no extra entry behind.
-    await userEvent.click(screen.getByRole('button', { name: /Flights/ }));
+    await userEvent.click((await screen.findAllByRole('button', { name: /arrives|leaves/ }))[0]);
     await userEvent.click(await screen.findByRole('button', { name: /Back/ }));
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Flights' })).toBeNull());
     await waitFor(() => expect(history.state?.tpFile).toBeUndefined());
-    expect(screen.getByRole('tab', { name: /^To do/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^Route/ })).toHaveAttribute('aria-selected', 'true');
     expect(history.length).toBeLessThanOrEqual(depth + 1);
   });
 
