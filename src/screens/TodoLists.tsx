@@ -5,10 +5,10 @@ import { NAMES } from '../lib/names';
 import { isAdmin } from '../lib/override';
 import { outcome, STAY_COPY, stayCtx } from '../lib/stayflow';
 import type { Open } from '../lib/todo';
-import { adminChecklist, boardRecord, boardRemove, boardText, boardTick, detailsDraft, doneBy, generalItems, newTodo, SHARED_MAX, stayItemId } from '../lib/tripadmin';
+import { adminChecklist, boardRecord, boardRemove, boardText, boardTick, detailsDraft, doneBy, generalItems, newTodo, ownPrivate, SHARED_MAX, stayItemId } from '../lib/tripadmin';
 import { useApp } from '../state';
 import type { DayBooking, Plan, Player } from '../types';
-import { BoardForm, useBoardSave, Who } from './board';
+import { BoardForm, MinePrivate, useBoardSave, Who } from './board';
 import './TripAdmin.css';
 
 const COPY = {
@@ -64,6 +64,7 @@ export default function TodoLists({ plan, bookings, onOpen }: { plan: Plan | nul
           <p className="ta-label"><button type="button" className="todo-name" onClick={edit}>{label}</button></p>
           {it.hint && <p className="ta-hint">{it.hint}</p>}
           {rec?.details && <p className="ta-hint ta-details">{rec.details}</p>}
+          <MinePrivate bits={ownPrivate(state, me, it.id)} />
           <div className="ta-status">
             {done && <><span className="ta-by">{COPY.by(by[0])}</span><Who people={by} id={it.id} /></>}
             {save.message(it.id) && <span className="ta-saved" aria-live="polite">{save.message(it.id)}</span>}
@@ -81,7 +82,7 @@ export default function TodoLists({ plan, bookings, onOpen }: { plan: Plan | nul
 
   const add = (e: FormEvent) => {
     e.preventDefault();
-    const t = newTodo(draft, now());
+    const t = newTodo(draft, now(), me);
     if (t && save.put('add', { [t.id]: t.entry })) setDraft('');
   };
   const list = (title: string, empty: string, rows: ReactElement[], extra?: ReactElement) => (

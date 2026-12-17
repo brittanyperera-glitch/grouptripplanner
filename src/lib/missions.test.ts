@@ -150,10 +150,17 @@ describe('crewReadiness', () => {
     expect(r.percent).toBe(43);
   });
 
-  it('a crew with nothing left to own reads 100, not a broken number', () => {
+  // Changed deliberately (Brittany 2026-12-16): without flights nobody owns anything before a route; no route is not ready, a route with nothing left is.
+  it('with no route the crew is not ready (0, not 100); with a route and nothing left to own it is 100', () => {
     const none = crewReadiness({ state: pins([]), plan: null, model: model([], ['Alex']) });
-    expect(none.percent).toBe(100);
+    expect(none.percent).toBe(0);
     expect(none.people.every(p => p.total === 0)).toBe(true);
+    const settled = crewReadiness({ state: { ...pins([]), stays: { ...pins([]).stays!, admin: { ...pins([]).stays!.admin } } }, plan: { ...plan, days: [] }, model: model([]) });
+    expect(settled.percent).toBe(100);
+  });
+
+  it('with no route (none yet, or a late vote reopened it) the mission is not done: spy mode stays on', () => {
+    expect(spyActive({ state: pins([]), plan: null, model: model([]) })).toBe(true);
   });
 });
 
@@ -230,10 +237,10 @@ describe('gameOn', () => {
     expect(gameOn(i)).toBe(true);
   });
 
-  // Changed deliberately (Brittany 2026-12-16): flights no longer switch the game look on before there is a route.
-  it('with no route is false, flights in or not', () => {
-    expect(gameOn({ state: pins([]), plan: null, model: model([]) })).toBe(false);
-    expect(gameOn({ state: pins([]), plan: null, model: model([], ['Antek']) })).toBe(false);
+  // Changed deliberately (Brittany 2026-12-16): flights no longer decide it; with no route the mission is not done, so the game look is on.
+  it('with no route is true, flights in or not', () => {
+    expect(gameOn({ state: pins([]), plan: null, model: model([]) })).toBe(true);
+    expect(gameOn({ state: pins([]), plan: null, model: model([], ['Antek']) })).toBe(true);
   });
 });
 

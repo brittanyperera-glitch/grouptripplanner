@@ -9,12 +9,12 @@ import { routePlan } from '../lib/openItems';
 import { releaseFor } from '../lib/release';
 import { isAdmin } from '../lib/override';
 import { outcome, STAY_COPY, stayCtx } from '../lib/stayflow';
-import { adminChecklist, adminOutstanding, boardRecord, boardText, boardTick, detailsDraft, doneBy, stayItemId } from '../lib/tripadmin';
+import { adminChecklist, adminOutstanding, boardRecord, boardText, boardTick, detailsDraft, doneBy, ownPrivate, stayItemId } from '../lib/tripadmin';
 import { useApp } from '../state';
 import { PEOPLE } from '../types';
 import type { AppState, DayBooking, GroupResult, Person, Plan, Player } from '../types';
 import { useGroupResult } from '../workers/usePlan';
-import { BoardForm, useBoardSave, Who } from './board';
+import { BoardForm, MinePrivate, useBoardSave, Who } from './board';
 import { deadlineTag } from './bookingText';
 import { PosterWhen } from './Poster';
 import { useTripModel } from './useTripModel';
@@ -65,6 +65,8 @@ export interface SupplyRow {
   waiting?: string;
   /** Who ticked it (one name, or none); the shared details; where my details edit starts. */
   done: Player[]; details: string; draft: string; saved: string;
+  /** My own pre-sharing note, price or reference on this item: shown to me alone, read-only. */
+  mine?: string[];
 }
 export interface SupplyProps {
   spy: boolean; pending: boolean; rows: SupplyRow[]; left: number; me: Person | null; hasCalendar: boolean;
@@ -117,6 +119,7 @@ export function SupplyBoard(p: SupplyProps) {
           <p className="ta-label">{r.label}</p>
           <p className="ta-hint">{r.hint}</p>
           {r.details && <p className="ta-hint ta-details">{r.details}</p>}
+          <MinePrivate bits={r.mine ?? []} />
           <div className="ta-status">
             {r.booking && r.done.length === 0 && <span className="ta-chip" data-status={r.booking.status}>{deadlineTag(r.booking)}</span>}
             {status(r)}
@@ -178,7 +181,7 @@ export default function TripAdmin({ onBack, today, back, backLabel, target }: { 
       const rec = boardRecord(state, d.id)?.entry;
       return {
         id: d.id, label: rec?.label ?? d.label, hint: d.hint, booking: booking.get(d.id), done: doneBy(state, d.id),
-        details: rec?.details ?? '', draft: detailsDraft(state, me, d.id), saved: save.message(d.id),
+        details: rec?.details ?? '', draft: detailsDraft(state, me, d.id), mine: ownPrivate(state, me, d.id), saved: save.message(d.id),
       };
     }),
     ...replacing.map(a => ({ id: stayItemId(a), label: `Stay in ${a}`, hint: '', waiting: STAY_COPY.replacing(isAdmin(me), a), done: [], details: '', draft: '', saved: '' })),

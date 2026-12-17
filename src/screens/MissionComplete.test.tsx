@@ -122,8 +122,10 @@ describe('Mission complete', () => {
 
   it('finaleDue is true for one of the five with nothing open and the flag unset, until markFinaleSeen', async () => {
     seed();
-    const i = { state: { responses: {}, suggestions: [], votes: [] }, plan: null, model: { bookings: [], missing: { flights: [], stays: [], bookings: 0, startDate: false } } };
+    // Changed deliberately (Brittany 2026-12-16, review): no route means not done, so "nothing open" needs a route with nothing left in it.
+    const i = { state: { responses: {}, suggestions: [], votes: [] }, plan: { ...group.final!, days: [] }, model: { bookings: [], missing: { flights: [], stays: [], bookings: 0, startDate: false } } };
     expect(finaleDue('Lazza', i)).toBe(true);
+    expect(finaleDue('Lazza', { ...i, plan: null })).toBe(false);
     expect(finaleDue('Mum', i)).toBe(false);
     expect(finaleDue(null, i)).toBe(false);
     // Changed deliberately (Brittany 2026-12-16): missing flights no longer hold the finale back; an open booking does.
@@ -131,5 +133,24 @@ describe('Mission complete', () => {
     expect(finaleDue('Lazza', { ...i, model: { ...i.model, bookings: [{ id: 'book:train', label: 'Train', status: 'open' as const, opensOn: null, bookBy: null, owner: null }] } })).toBe(false);
     markFinaleSeen();
     expect(finaleDue('Lazza', i)).toBe(false);
+  });
+});
+
+// Review 2026-12-17: the General list keeps To do open but never holds back the finale.
+describe('Mission complete and the General list', () => {
+  it('an open General to do does not stop the finale', async () => {
+    seed();
+    put('tp:tripadmin:Alex', { name: 'Alex', updatedAt: AT, items: { 'todo:sim': { done: false, kind: 'todo', label: 'Buy sim cards', createdAt: AT, textAt: AT, textBy: 'Alex' } } });
+    mount();
+    expect(await screen.findByText('Crew 5/5')).toBeInTheDocument();
+  });
+
+  it('with no final route (a late vote reopened it) the finale does not play and keeps its flag', async () => {
+    seed();
+    render(<AppProvider store={new LocalStore()}><MissionComplete group={{ ...group, final: null }} today="2026-12-01" onTrip={vi.fn()} /></AppProvider>);
+    await waitFor(() => expect(localStorage.getItem('tp:me')).toBe('Lazza'));
+    await new Promise(r => setTimeout(r, 30));
+    expect(screen.queryByText('Crew 5/5')).toBeNull();
+    expect(localStorage.getItem(SEEN_KEY)).toBeNull();
   });
 });

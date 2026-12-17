@@ -45,32 +45,40 @@ const afterFall = (at: string | undefined, fallen: Fallen[], area: Area): boolea
 export const claimIsFresh = (claim: BookingClaim | undefined, fallen: Fallen[], area: Area): boolean =>
   claim !== undefined && afterFall(claim.updatedAt, fallen, area);
 
-const PRIVATE = ['price', 'ref', 'note'] as const;
-const shared = (e: AdminEntry): AdminEntry => {
-  const out = { ...e };
-  for (const k of PRIVATE) delete out[k];
-  return out;
-};
-// A legacy entry has no `at`: a tick ranks at its tick time, anything else below everything. A stamp that cannot be read ranks lowest too.
-const rank = (e: AdminEntry): number => {
-  const t = e.at ?? (e.done ? e.doneAt : undefined);
+const PRIVATE = ['note', 'price', 'ref'] as const;
+const TICK = ['done', 'doneAt', 'tickedBy', 'at'] as const;
+const TEXT = ['label', 'details', 'textAt', 'textBy'] as const;
+const pick = <K extends keyof AdminEntry>(e: AdminEntry, keys: readonly K[]): Partial<AdminEntry> =>
+  Object.fromEntries(keys.flatMap(k => (e[k] === undefined ? [] : [[k, e[k]]])));
+const time = (t: string | undefined): number => {
   const n = t === undefined ? NaN : instant(t);
   return Number.isNaN(n) ? Number.NEGATIVE_INFINITY : n;
 };
+// A legacy entry has no `at`: a tick ranks at its tick time, anything else below everything.
+const tickRank = (e: AdminEntry): number => time(e.at ?? (e.done ? e.doneAt : undefined));
 
 /**
- * The crew's one view of an item: the entry with the latest write time across everyone's rows, private fields removed,
- * and who wrote it. On a tie a tick beats no tick, so two legacy entries with no time keep the old "anyone ticked" rule.
+ * The crew's one view of an item. The tick (done, when, by whom) and the text (name, details) are each the latest write of
+ * that kind across everyone's rows, so saving one never undoes the other. Private fields are never part of it. `writer` is
+ * the row the tick came from. On a tick tie a tick beats no tick, so two legacy entries with no time keep "anyone ticked".
  */
 export function boardRecord(state: AppState, id: string): { entry: AdminEntry; writer: Player } | undefined {
-  let best: { entry: AdminEntry; writer: Player } | undefined;
+  let tick: { e: AdminEntry; p: Player } | undefined;
+  let text: AdminEntry | undefined;
+  let ident: Partial<AdminEntry> = {};
+  let removedBy: Player | undefined;
   for (const p of Object.keys(state.tripAdmin ?? {}) as Player[]) {
     const e = entryOf(state, p, id);
     if (!e) continue;
-    const better = !best || rank(e) > rank(best.entry) || (rank(e) === rank(best.entry) && e.done && !best.entry.done);
-    if (better) best = { entry: e, writer: p };
+    if (e.removed) removedBy ??= p;
+    ident = { ...pick(e, ['kind', 'createdAt']), ...ident };
+    if (e.removed) continue;
+    if (!tick || tickRank(e) > tickRank(tick.e) || (tickRank(e) === tickRank(tick.e) && e.done && !tick.e.done)) tick = { e, p };
+    if (e.textAt !== undefined && (!text || time(e.textAt) > time(text.textAt))) text = e;
   }
-  return best && { entry: shared(best.entry), writer: best.writer };
+  if (!tick) return removedBy && { entry: { done: false, ...ident, removed: true }, writer: removedBy };
+  const entry = { ...pick(tick.e, TICK), ...(text ? pick(text, TEXT) : {}), ...ident, ...(removedBy ? { removed: true } : {}) } as AdminEntry;
+  return { entry, writer: tick.p };
 }
 
 /** Who ticked the item, as one name, or nobody. A stay tick only counts if it is newer than that area's latest fall (the stored list unless one is given). */
@@ -81,45 +89,42 @@ export const doneBy = (state: AppState, id: string, fallen: Fallen[] = state.sta
   return [r.entry.tickedBy ?? r.writer];
 };
 
-/** The entry `me` writes: the shared record as it stands (who ticked made explicit), my own private fields, then the change, stamped now. */
-function boardWrite(state: AppState, me: Player, id: string, now: string, change: (e: AdminEntry) => AdminEntry): AdminEntry {
-  const r = boardRecord(state, id);
-  const base: AdminEntry = r ? { ...r.entry, ...(r.entry.done && !r.entry.tickedBy ? { tickedBy: r.writer } : {}) } : { done: false };
-  const own = entryOf(state, me, id) ?? { done: false };
-  const mine = Object.fromEntries(PRIVATE.flatMap(k => (own[k] === undefined ? [] : [[k, own[k]]])));
-  return { ...change({ ...base, ...mine }), at: now };
-}
+const own = (state: AppState, me: Player, id: string): AdminEntry => entryOf(state, me, id) ?? { done: false };
 
 export const SHARED_MAX = { label: 120, details: 300 } as const;
 const clip = (v: string, k: keyof typeof SHARED_MAX) => v.trim().slice(0, SHARED_MAX[k]);
 
-export const boardTick = (state: AppState, me: Player, id: string, done: boolean, now: string): AdminEntry =>
-  boardWrite(state, me, id, now, e => {
-    const { tickedBy: _by, ...rest } = toggleDone(e, done, now);
-    return done ? { ...rest, tickedBy: me } : rest;
-  });
+/** My tick or untick, written over my own entry only: my text and private fields stay as they were, nobody else's are copied in. */
+export const boardTick = (state: AppState, me: Player, id: string, done: boolean, now: string): AdminEntry => {
+  const { tickedBy: _by, ...rest } = toggleDone(own(state, me, id), done, now);
+  return { ...rest, ...(done ? { tickedBy: me } : {}), at: now };
+};
 
-/** A rename and the details, trimmed and capped. An empty name, or the item's own name, goes back to that name; details are kept even when empty, so an old private note is not offered again. */
-export const boardText = (state: AppState, me: Player, id: string, f: { label: string; details: string }, now: string, fallback?: string): AdminEntry =>
-  boardWrite(state, me, id, now, e => {
-    const { label: _l, ...rest } = e;
-    const label = clip(f.label, 'label');
-    return { ...rest, ...(label && label !== fallback ? { label } : {}), details: clip(f.details, 'details') };
-  });
+/** My rename and details, trimmed and capped, over my own entry only. An empty name, or the item's own name, goes back to that name. */
+export const boardText = (state: AppState, me: Player, id: string, f: { label: string; details: string }, now: string, fallback?: string): AdminEntry => {
+  const { label: _l, ...rest } = own(state, me, id);
+  const label = clip(f.label, 'label');
+  return { ...rest, ...(label && label !== fallback ? { label } : {}), details: clip(f.details, 'details'), textAt: now, textBy: me };
+};
 
-export const boardRemove = (state: AppState, me: Player, id: string, now: string): AdminEntry =>
-  boardWrite(state, me, id, now, e => ({ ...e, removed: true }));
+/** A removal is a small tombstone in place of my own entry, so it frees space; any one tombstone hides the item for everyone. */
+export const boardRemove = (_state: AppState, _me: Player, _id: string, _now: string): AdminEntry => ({ done: false, removed: true });
 
-/** Where my details edit starts: the shared details, or the first time, my own old private note. */
-export const detailsDraft = (state: AppState, me: Player, id: string): string =>
-  boardRecord(state, id)?.entry.details ?? entryOf(state, me, id)?.note ?? '';
+/** Where a shared details edit starts: the shared details only. A private note is never put in the shared box. */
+export const detailsDraft = (state: AppState, _me: Player, id: string): string => boardRecord(state, id)?.entry.details ?? '';
+
+/** What I saved privately on this item before the board was shared (note, price, reference), for my eyes only. */
+export const ownPrivate = (state: AppState, me: Player, id: string): string[] => {
+  const e = entryOf(state, me, id);
+  return e ? PRIVATE.flatMap(k => (e[k]?.trim() ? [e[k]!.trim()] : [])) : [];
+};
 
 const randomId = () => (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
   ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
 /** A new item on the General list, or null for a blank name. */
-export function newTodo(label: string, now: string): { id: string; entry: AdminEntry } | null {
+export function newTodo(label: string, now: string, me: Player): { id: string; entry: AdminEntry } | null {
   const l = clip(label, 'label');
-  return l ? { id: `todo:${randomId()}`, entry: { done: false, kind: 'todo', label: l, createdAt: now, at: now } } : null;
+  return l ? { id: `todo:${randomId()}`, entry: { done: false, kind: 'todo', label: l, createdAt: now, textAt: now, textBy: me } } : null;
 }
 
 /** The General list as the crew sees it: every to do anyone wrote, not removed, oldest first. */
@@ -130,8 +135,13 @@ export function generalItems(state: AppState): { id: string; entry: AdminEntry; 
     .sort((a, b) => (a.entry.createdAt ?? '').localeCompare(b.entry.createdAt ?? '') || a.id.localeCompare(b.id));
 }
 
+/** Whether any General to do is still open: the To do tab stays for it, though it never holds back Mission complete. */
+export const generalOpen = (state: AppState): boolean => generalItems(state).some(g => !g.entry.done);
+
 /** supabase/schema.sql caps a row at octet_length(items::text) <= 20000. */
 export const ROW_MAX_BYTES = 20000;
+// Writes that grow a row stop this far short of the limit, so an untick or a removal always has room.
+const ROW_RESERVE = 500;
 // Postgres prints jsonb with a space after every ':' and ',', so this counts those on top of the compact JSON.
 const jsonbBytes = (v: unknown): number => {
   if (Array.isArray(v)) return 2 + v.reduce((n: number, x, i) => n + jsonbBytes(x) + (i ? 2 : 0), 0);
@@ -141,9 +151,12 @@ const jsonbBytes = (v: unknown): number => {
   }
   return new TextEncoder().encode(JSON.stringify(v) ?? 'null').length;
 };
-/** Whether my row still fits the table once this patch is merged in. */
-export const rowFits = (state: AppState, me: Player, patch: AdminItems): boolean =>
-  jsonbBytes(mergeAdminItems(state.tripAdmin?.[me]?.items ?? {}, patch)) <= ROW_MAX_BYTES;
+/** Whether my row can take this patch: anything within the reserve line, or anything that does not grow the row past the limit. */
+export function rowFits(state: AppState, me: Player, patch: AdminItems): boolean {
+  const before = state.tripAdmin?.[me]?.items ?? {};
+  const after = jsonbBytes(mergeAdminItems(before, patch));
+  return after <= ROW_MAX_BYTES - ROW_RESERVE || (after <= ROW_MAX_BYTES && after <= jsonbBytes(before));
+}
 
 /** The bookings nobody has ticked yet. Needs the locked plan: without one there is nothing to book. */
 export function adminOutstanding(me: Player, state: AppState, plan: Plan | null = null, fallen?: Fallen[]): AdminDue[] {

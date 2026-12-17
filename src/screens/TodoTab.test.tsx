@@ -197,22 +197,48 @@ describe('To do checklists: Bookings, Stays, General', () => {
     expect(within(bookings).getByText('Carriage B, seats 12 to 16')).toBeInTheDocument();
   });
 
-  it('a legacy tick still shows done, and a legacy private note is offered only to its owner when editing details', async () => {
+  // Changed deliberately (Brittany 2026-12-16, review): a private note is never put in the shared Details box; its owner sees it read-only, and a rename does not publish it.
+  it('a legacy tick still shows done; a legacy private note shows only to its owner, read-only, and saving a rename does not share it', async () => {
     seed({ open: true, me: 'Alex' });
-    put('tp:tripadmin:Alex', { name: 'Alex', items: { 'book:train': { done: true, doneAt: '2026-11-01T08:00:00Z', note: 'window seat' } }, updatedAt: AT });
+    put('tp:tripadmin:Alex', { name: 'Alex', items: { 'book:train': { done: true, doneAt: '2026-11-01T08:00:00Z', note: 'window seat', price: 'GBP 9' } }, updatedAt: AT });
     const { view } = mount([]);
     const bookings = await list('Bookings');
     expect(within(bookings).getByRole('checkbox', { name: TRAIN })).toHaveAttribute('aria-checked', 'true');
-    expect(bookings).not.toHaveTextContent('window seat');
+    expect(within(rowOf(TRAIN)).getByText('Only you see this: window seat · GBP 9')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: `Details: ${TRAIN}` }));
-    expect(screen.getByLabelText('Details')).toHaveValue('window seat');
+    expect(screen.getByLabelText('Details')).toHaveValue('');
+    await userEvent.clear(screen.getByLabelText('Name'));
+    await userEvent.type(screen.getByLabelText('Name'), 'Early train');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(stored('Alex')?.items['book:train']).toMatchObject({ label: 'Early train', details: '', note: 'window seat' }));
+    expect(within(rowOf('Early train')).getByText('Only you see this: window seat · GBP 9')).toBeInTheDocument();
     view.unmount();
     localStorage.setItem('tp:me', 'Saulie');
     mount([]);
     await list('Bookings');
-    await userEvent.click(screen.getByRole('button', { name: `Details: ${TRAIN}` }));
+    await userEvent.click(screen.getByRole('button', { name: 'Details: Early train' }));
     expect(screen.getByLabelText('Details')).toHaveValue('');
-    expect(document.body.textContent).not.toMatch(/window seat/);
+    expect(document.body.textContent).not.toMatch(/window seat|GBP 9/);
+  });
+
+  // Review 2026-12-17: Remove always has room and frees it; a tick on a full row is refused with what to do about it.
+  it('on a row at the size limit Remove still works, and a refused tick says what frees space', async () => {
+    seed({ open: true, me: 'Alex' });
+    const T = '2026-12-17T09:00:00.000Z';
+    const big = (i: number) => ({ done: true, doneAt: T, at: T, tickedBy: 'Alex', kind: 'todo', label: `Big ${i} ${'x'.repeat(110)}`, details: 'y'.repeat(300), textAt: T, textBy: 'Alex', createdAt: T });
+    put('tp:tripadmin:Alex', { name: 'Alex', updatedAt: AT, items: Object.fromEntries(Array.from({ length: 29 }, (_, i) => [`todo:${i}`, big(i)])) });
+    mount([]);
+    await list('Bookings');
+    await userEvent.click(within(await list('Bookings')).getByRole('checkbox', { name: TRAIN }));
+    expect(await within(rowOf(TRAIN)).findByText(/Not saved: too much is stored under your name\. Remove a to do you added or shorten details you wrote/)).toBeInTheDocument();
+    expect(stored('Alex')?.items['book:train']).toBeUndefined();
+    const general = await list('General');
+    const first = within(general).getAllByRole('checkbox')[0].getAttribute('aria-label')!;
+    await userEvent.click(within(general).getByRole('button', { name: `Details: ${first}` }));
+    await userEvent.click(within(general).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(stored('Alex')?.items['todo:0']).toEqual({ done: false, removed: true }));
+    await userEvent.click(within(await list('Bookings')).getByRole('checkbox', { name: TRAIN }));
+    await waitFor(() => expect(stored('Alex')?.items['book:train']).toMatchObject({ done: true }));
   });
 
   it('a general to do is added, ticked and removed, and stays in the stored row', async () => {
@@ -230,7 +256,8 @@ describe('To do checklists: Bookings, Stays, General', () => {
     await userEvent.click(within(general).getByRole('button', { name: 'Details: Buy sim cards' }));
     await userEvent.click(within(general).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(within(general).queryByRole('checkbox', { name: 'Buy sim cards' })).toBeNull());
-    expect(stored('Lazza')!.items[id]).toMatchObject({ removed: true, label: 'Buy sim cards' });
+    // Changed deliberately (Brittany 2026-12-16, review): Remove leaves a small tombstone so it frees space.
+    expect(stored('Lazza')!.items[id]).toEqual({ done: false, removed: true });
   });
 
   it('an area with no decided stay is a waiting row that opens Stays', async () => {

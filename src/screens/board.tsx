@@ -13,8 +13,14 @@ export const BOARD_COPY = {
   save: 'Save',
   cancel: 'Cancel',
   remove: 'Remove',
-  full: 'Not saved: too much is stored under your name. Shorten some details or remove a to do first.',
+  full: 'Not saved: too much is stored under your name. Remove a to do you added or shorten details you wrote, then try again.',
+  mine: (bits: string[]) => `Only you see this: ${bits.join(' · ')}`,
 };
+
+/** What I saved privately on an item before details were shared, shown back to me alone so nothing I saved disappears. */
+export function MinePrivate({ bits }: { bits: string[] }) {
+  return bits.length > 0 ? <p className="ta-priv">{BOARD_COPY.mine(bits)}</p> : null;
+}
 
 export function Who({ people, id }: { people: Player[]; id: string }) {
   return (

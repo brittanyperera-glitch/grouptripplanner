@@ -18,6 +18,7 @@ import type { Overlay } from './lib/overlay';
 import { normaliseSub, normaliseTab, releasedTabs } from './lib/tabs';
 import type { ReleasedTab } from './lib/tabs';
 import { nextTask, owedCount, tasksFor } from './lib/todo';
+import { generalOpen } from './lib/tripadmin';
 import type { Open, SubId, Task } from './lib/todo';
 import { removeId, setTier } from './lib/ranking';
 import Awards from './screens/Awards';
@@ -121,7 +122,8 @@ function ReleasedWatch({ group, awardsUnseen, onFacts }: { group: GroupResult; a
   const ideasPending = new Set(state.suggestions.filter(s => s.status === 'pending').map(ideaKey)).size;
   const bingoMade = !!(me && state.stays?.crew[me]?.bingo?.some(c => c.squares.some(s => s.text.trim() !== '')));
   const tasks = useMemo(() => (me ? tasksFor(me as Person, input, { bingoMade, awardsUnseen, ideasPending }) : []), [me, input, bingoMade, awardsUnseen, ideasPending]);
-  const crewOwes = spyActive(input);
+  // An open General to do keeps To do on the trip, but only the missions decide the finale.
+  const crewOwes = spyActive(input) || generalOpen(state);
   const tripStarted = model.start !== null && model.today >= model.start;
   const due = finaleDue(me, input);
   useEffect(() => { onFacts({ tasks, crewOwes, tripStarted, due }); }, [tasks, crewOwes, tripStarted, due, onFacts]);

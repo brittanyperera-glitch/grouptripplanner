@@ -126,6 +126,13 @@ describe('the kit on real mission data', () => {
     expect(screen.getByText('Done')).toBeTruthy();
   });
 
+  // Review 2026-12-17: an agent with nothing to own shows an empty bar, as Level 1 says.
+  it('an agent with no tasks has a bar and a level that agree', () => {
+    render(<CrewRing percent={0} people={[{ name: 'Alex', done: 0, total: 0 }]} />);
+    expect(screen.getByText('L1')).toBeTruthy();
+    expect((document.querySelector('.spy-bar span') as HTMLElement).style.width).toBe('0%');
+  });
+
   it('the crew ring shows the crew percent and each agent level', () => {
     const r = crewReadiness(input);
     render(<CrewRing percent={r.percent} people={r.people} />);

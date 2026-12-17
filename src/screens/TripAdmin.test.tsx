@@ -46,8 +46,7 @@ describe('TripAdmin', () => {
     localStorage.setItem('tp:me', 'Alex');
     grp.current = null; grp.loading = true;
     render(<AppProvider store={new LocalStore()}><TripAdmin onBack={vi.fn()} /></AppProvider>);
-    // Changed deliberately (Brittany 2026-12-16): missing flights no longer switch the game look on before a route, so this loads in the postcard look.
-    await screen.findByRole('heading', { name: 'Trip admin' });
+    await screen.findByRole('heading', { name: 'Bookings' });
     expect(screen.getByText('Loading')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/All done|Group bookings appear/);
   });
@@ -96,6 +95,19 @@ describe('TripAdmin', () => {
     cleanup();
     await mount('Lazza');
     expect(document.body.textContent).toMatch(/window seat/);
+  });
+
+  // Review 2026-12-17: an old private note is shown to its owner read-only, never put in the shared Details box.
+  it('my old private note shows to me read-only and does not prefill the shared details', async () => {
+    seed('Alex', { 'book:sigiriya': { done: false, note: 'window seat' } });
+    const user = await mount('Alex');
+    const row = screen.getByRole('checkbox', { name: 'Sigiriya Rock' }).closest('li')!;
+    expect(within(row).getByText('Only you see this: window seat')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Details: Sigiriya Rock' }));
+    expect(screen.getByLabelText('Details')).toHaveValue('');
+    cleanup();
+    await mount('Lazza');
+    expect(document.body.textContent).not.toMatch(/window seat/);
   });
 
   it('a group item ticked by anyone shows as done for everyone', async () => {

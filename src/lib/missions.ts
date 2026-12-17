@@ -73,7 +73,7 @@ export function crewReadiness(i: MissionInput): { people: { name: Person; done: 
     return { name, done: scouted.filter(a => !a.duty).length + owned.filter(b => b.status === 'done').length, total: scouted.length + owned.length };
   });
   const sum = (k: 'done' | 'total') => people.reduce((n, p) => n + p[k], 0);
-  return { people, percent: sum('total') ? Math.round((100 * sum('done')) / sum('total')) : 100 };
+  return { people, percent: sum('total') ? Math.round((100 * sum('done')) / sum('total')) : i.plan ? 100 : 0 };
 }
 
 // A game-feel choice, not data: the share of a person's own tasks done (in percent) that reaches Level 2, 3 and 4.
@@ -99,8 +99,11 @@ export function nextMove(me: Person, i: MissionInput): Move | null {
   return dry ? { file: 'stays', id: dry.area, label: `Find ${dry.what} for ${dry.area}` } : null;
 }
 
-/** Spy mode lasts only while a To do file with work in it is open; an empty file would otherwise hold it on forever. Touchdown is the Organiser's only. */
-export const spyActive = (i: MissionInput): boolean => missionFiles(i).some(f => f.id !== 'touchdown' && f.total > 0 && !f.complete);
+/**
+ * Spy mode lasts only while a To do file with work in it is open; an empty file would otherwise hold it on forever. Touchdown
+ * is the Organiser's only. With no final route (none yet, or a late vote reopened it) the mission is not done.
+ */
+export const spyActive = (i: MissionInput): boolean => i.plan === null || missionFiles(i).some(f => f.id !== 'touchdown' && f.total > 0 && !f.complete);
 
 /** The game parts (levels, stamps, board): on whenever spy mode is, and kept on once a route exists, so finishing the last task does not switch the look. */
 export const gameOn = (i: MissionInput): boolean => i.plan !== null || spyActive(i);

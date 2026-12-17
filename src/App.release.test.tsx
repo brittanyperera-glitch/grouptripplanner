@@ -92,6 +92,22 @@ describe('released app, Route and To do tabs', () => {
     expect(screen.queryByRole('tab', { name: /^To do/ })).toBeNull();
   });
 
+  // Review 2026-12-17: an open General to do keeps To do on a trip day, so it can still be ticked and new ones added; a ticked one does not.
+  it('with every mission done inside the trip dates, an open General to do keeps the To do tab, and a ticked one does not', async () => {
+    clock('2026-12-10T08:00:00Z');
+    seed('Lazza', false);
+    const todo = (done: boolean) => put('tp:tripadmin:Alex', { name: 'Alex', updatedAt: AT, items: { 'todo:sim': { done, ...(done ? { doneAt: AT, at: AT, tickedBy: 'Alex' } : {}), kind: 'todo', label: 'Buy sim cards', createdAt: AT, textAt: AT, textBy: 'Alex' } } });
+    todo(false);
+    render(<App />);
+    await userEvent.click(await tabNamed(/^To do/));
+    expect(await screen.findByRole('checkbox', { name: 'Buy sim cards' })).toBeInTheDocument();
+    cleanup();
+    todo(true);
+    render(<App />);
+    await screen.findByLabelText('Today');
+    expect(screen.queryByRole('tab', { name: /^To do/ })).toBeNull();
+  });
+
   it('with storage blocked for the finale flag, To do still shows the board and Route still shows the route', async () => {
     clock('2026-12-01T08:00:00Z');
     seed('Lazza', false);
