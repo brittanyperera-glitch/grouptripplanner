@@ -23,7 +23,7 @@ const seed = (name: Player, items: TripAdminRow['items']) =>
   localStorage.setItem(`tp:tripadmin:${name}`, JSON.stringify({ name, items, updatedAt: '2026-10-17T00:00:00Z' }));
 const stored = (name: Player) => JSON.parse(localStorage.getItem(`tp:tripadmin:${name}`) ?? 'null') as TripAdminRow | null;
 
-// D8 (C3): a friend's tick exists only on a claimed row, so tests that tick or count ticks seed a claim, and tests that only find a row look for its label.
+// D8 (C3) seeded a claim before a friend could tick; since Brittany 2026-12-16 anyone ticks, and a claim is only information.
 const claim = (id: string, owner: Person, updatedAt = '2026-11-02T00:00:00Z') =>
   localStorage.setItem('tp:claims', JSON.stringify({ ...JSON.parse(localStorage.getItem('tp:claims') ?? '{}'), [id]: { itemId: id, owner, updatedAt } }));
 
@@ -46,7 +46,8 @@ describe('TripAdmin', () => {
     localStorage.setItem('tp:me', 'Alex');
     grp.current = null; grp.loading = true;
     render(<AppProvider store={new LocalStore()}><TripAdmin onBack={vi.fn()} /></AppProvider>);
-    await screen.findByRole('heading', { name: 'Bookings' });
+    // Changed deliberately (Brittany 2026-12-16): missing flights no longer switch the game look on before a route, so this loads in the postcard look.
+    await screen.findByRole('heading', { name: 'Trip admin' });
     expect(screen.getByText('Loading')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/All done|Group bookings appear/);
   });
@@ -73,26 +74,28 @@ describe('TripAdmin', () => {
     const row = screen.getByRole('checkbox', { name: 'Sigiriya Rock' }).closest('li')!;
     expect(within(row).getByRole('list', { name: 'Done by Brittany' })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/SECRETREF|GBP 612|window seat/);
-    expect(screen.getByRole('checkbox', { name: 'Sigiriya Rock' })).toHaveAttribute('aria-checked', 'false');
+    // Changed deliberately (Brittany 2026-12-16): a tick is the crew's, so Brittany's tick shows ticked for Alex too.
+    expect(screen.getByRole('checkbox', { name: 'Sigiriya Rock' })).toHaveAttribute('aria-checked', 'true');
   });
 
-  // Changed deliberately (A6, no money): the details form has a note only; the price field is gone.
-  it('my own note saves, shows back to me when I reopen it and stays off other people\'s view', async () => {
+  // Changed deliberately (A6, no money): the details form has no price field.
+  // Changed deliberately (Brittany 2026-12-16): details are shared with the crew, as on To do, so the form says so and Lazza sees them.
+  it('details save to the shared record, show back when reopened, and show to everyone', async () => {
     const user = await mount('Alex');
     await user.click(screen.getByRole('button', { name: 'Details: Sigiriya Rock' }));
     expect(screen.queryByLabelText('Price')).toBeNull();
-    await user.type(screen.getByLabelText('Note'), 'window seat');
-    // Changed deliberately (Brittany 2026-10-17): no booking reference field; the form says plainly it is not secret.
+    await user.type(screen.getByLabelText('Details'), 'window seat');
+    // Changed deliberately (Brittany 2026-10-17): no booking reference field.
     expect(screen.queryByLabelText('Booking reference')).toBeNull();
-    expect(screen.getByText(/not secret: anyone with the trip password can read it/)).toBeInTheDocument();
+    expect(screen.getByText(/The whole crew sees these details/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(stored('Alex')?.items['book:sigiriya']).toMatchObject({ note: 'window seat' }));
+    await waitFor(() => expect(stored('Alex')?.items['book:sigiriya']).toMatchObject({ details: 'window seat' }));
     expect(stored('Alex')?.items['book:sigiriya']?.price).toBeUndefined();
     await user.click(screen.getByRole('button', { name: 'Details: Sigiriya Rock' }));
-    expect(screen.getByLabelText('Note')).toHaveValue('window seat');
+    expect(screen.getByLabelText('Details')).toHaveValue('window seat');
     cleanup();
     await mount('Lazza');
-    expect(document.body.textContent).not.toMatch(/window seat/);
+    expect(document.body.textContent).toMatch(/window seat/);
   });
 
   it('a group item ticked by anyone shows as done for everyone', async () => {
@@ -412,7 +415,8 @@ describe('Supply runs', () => {
   });
 });
 
-describe('C3: the claimer or the organiser ticks a booking', () => {
+// Changed deliberately (Brittany 2026-12-16): "us checkboxable", so anyone in the crew ticks any row; a claim is only information.
+describe('C3: anyone in the crew ticks a booking; a claim says who is on it', () => {
   const e = (kind: 'activity' | 'train', itemId: string) => ({ kind, label: itemId, hours: 1, itemId });
   const dated: Plan = { ...plan, chosen: ['sigiriya', 'train', 'crab'], days: [{ ...day(1), entries: [e('activity', 'sigiriya')] }, { ...day(2), entries: [e('activity', 'crab')] }, { ...day(3), entries: [e('train', 'train')] }] };
   const mountC3 = async (me: Player) => {
@@ -427,11 +431,15 @@ describe('C3: the claimer or the organiser ticks a booking', () => {
   const rowOf = (label: string) => screen.getByText(label).closest('li')!;
   const box = (label: string) => within(rowOf(label)).queryByRole('checkbox', { name: label });
 
-  it("Lazza cannot tick Alex's claim: no checkbox, and the row says who can", async () => {
+  it("Lazza can tick and un-tick Alex's claim, and no row says who may", async () => {
     claim('book:train', 'Alex');
-    await mountC3('Lazza');
-    expect(box('Nanu Oya to Ella train')).toBeNull();
-    expect(within(rowOf('Nanu Oya to Ella train')).getByText('Only Alex or Brittany can mark this secured')).toBeInTheDocument();
+    const user = await mountC3('Lazza');
+    expect(document.body.textContent).not.toMatch(/can mark this secured|Claim it first/);
+    await user.click(box('Nanu Oya to Ella train')!);
+    await waitFor(() => expect(stored('Lazza')?.items['book:train']?.done).toBe(true));
+    expect(box('Nanu Oya to Ella train')).toHaveAttribute('aria-checked', 'true');
+    await user.click(box('Nanu Oya to Ella train')!);
+    await waitFor(() => expect(stored('Lazza')?.items['book:train']?.done).toBe(false));
   });
 
   it('Alex can tick and un-tick his own claim', async () => {
@@ -453,23 +461,23 @@ describe('C3: the claimer or the organiser ticks a booking', () => {
     await waitFor(() => expect(stored('Brittany')?.items['book:train']?.done).toBe(false));
   });
 
-  it('nobody, the organiser included, can tick an unclaimed row: it says Claim it first, and claiming opens the tick', async () => {
+  it('anyone, the organiser included, can tick an unclaimed row, and claiming it is still offered', async () => {
     for (const me of ['Alex', 'Brittany'] as const) {
       const user = await mountC3(me);
-      expect(box('Nanu Oya to Ella train')).toBeNull();
-      expect(within(rowOf('Nanu Oya to Ella train')).getByText('Claim it first')).toBeInTheDocument();
-      if (me === 'Alex') {
-        await user.click(within(rowOf('Nanu Oya to Ella train')).getByRole('button', { name: "I'll book this" }));
-        expect(await within(rowOf('Nanu Oya to Ella train')).findByRole('checkbox', { name: 'Nanu Oya to Ella train' })).toBeInTheDocument();
-        expect(within(rowOf('Nanu Oya to Ella train')).queryByText('Claim it first')).toBeNull();
-      }
+      expect(within(rowOf('Nanu Oya to Ella train')).queryByText('Claim it first')).toBeNull();
+      expect(within(rowOf('Nanu Oya to Ella train')).getByRole('button', { name: "I'll book this" })).toBeInTheDocument();
+      await user.click(box('Nanu Oya to Ella train')!);
+      await waitFor(() => expect(stored(me)?.items['book:train']?.done).toBe(true));
       cleanup(); localStorage.clear();
     }
   });
 
-  it('a tick I made before the rule can still be taken back', () => {
-    render(<SupplyBoard spy={false} pending={false} rows={[{ id: 'book:train', label: 'Ella train', hint: '', done: ['Lazza'], mine: true, note: '', saved: '', booking: { id: 'book:train', label: 'Ella train', status: 'done', opensOn: null, bookBy: null, owner: null } }]} left={0} me="Lazza" hasCalendar={false} onBack={vi.fn()} onCalendar={vi.fn()} onTick={vi.fn()} onClaim={vi.fn()} onNote={vi.fn()} />);
+  it('a done row shows ticked and can be unticked by someone who did not tick it', async () => {
+    const onTick = vi.fn();
+    render(<SupplyBoard spy={false} pending={false} rows={[{ id: 'book:train', label: 'Ella train', hint: '', done: ['Lazza'], details: '', draft: '', saved: '', booking: { id: 'book:train', label: 'Ella train', status: 'done', opensOn: null, bookBy: null, owner: null } }]} left={0} me="Alex" hasCalendar={false} onBack={vi.fn()} onCalendar={vi.fn()} onTick={onTick} onClaim={vi.fn()} onDetails={vi.fn()} />);
     expect(screen.getByRole('checkbox', { name: 'Ella train' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Ella train' }));
+    expect(onTick).toHaveBeenCalledWith('book:train', false);
   });
 
   it("a guest's rows are as before: a checkbox on every row, none of the new lines", async () => {
@@ -483,16 +491,16 @@ describe('C3: the claimer or the organiser ticks a booking', () => {
     expect(document.body.textContent).not.toMatch(/Claim it first|can mark this secured/);
   });
 
-  it('a stay is claimed like any booking: unclaimed, Lazza gets Claim it first', async () => {
+  it('a stay is ticked like any booking: unclaimed, Lazza can tick it', async () => {
     localStorage.setItem('tp:placesug', JSON.stringify([{ id: 's1', name: 'Alex', area: 'Ella', kind: 'stay', title: 'Stay s1', status: 'live', createdAt: '2026-10-10' }]));
     localStorage.setItem('tp:staysadmin', JSON.stringify({ pins: [{ area: 'Ella', suggestionId: 's1', at: '2026-11-03T09:00' }], scouts: {}, closed: [] }));
     await mountC3('Lazza');
-    expect(within(rowOf('Stay in Ella')).queryByRole('checkbox')).toBeNull();
-    expect(within(rowOf('Stay in Ella')).getByText('Claim it first')).toBeInTheDocument();
+    expect(within(rowOf('Stay in Ella')).getByRole('checkbox', { name: 'Stay in Ella' })).toBeInTheDocument();
+    expect(within(rowOf('Stay in Ella')).queryByText('Claim it first')).toBeNull();
   });
 
   it('a row with no booking behind it, which nobody can claim, keeps its tick', () => {
-    render(<SupplyBoard spy={false} pending={false} rows={[{ id: 'book:x', label: 'No booking', hint: '', done: [], mine: false, note: '', saved: '' }]} left={1} me="Lazza" hasCalendar={false} onBack={vi.fn()} onCalendar={vi.fn()} onTick={vi.fn()} onClaim={vi.fn()} onNote={vi.fn()} />);
+    render(<SupplyBoard spy={false} pending={false} rows={[{ id: 'book:x', label: 'No booking', hint: '', done: [], details: '', draft: '', saved: '' }]} left={1} me="Lazza" hasCalendar={false} onBack={vi.fn()} onCalendar={vi.fn()} onTick={vi.fn()} onClaim={vi.fn()} onDetails={vi.fn()} />);
     expect(screen.getByRole('checkbox', { name: 'No booking' })).toBeInTheDocument();
   });
 });
@@ -513,13 +521,9 @@ describe('C3 over the real catalogue', () => {
   };
   const rowOf = (name: string) => screen.getByText(name).closest('li')!;
 
-  it("Alex owns one booking: Lazza gets a line and no tick on it; Alex and Brittany tick and un-tick it", async () => {
+  it("Alex owns one booking: Lazza, Alex and Brittany each tick and un-tick it", async () => {
     claim(`book:${owned.id}`, 'Alex');
-    await mountReal('Lazza');
-    expect(within(rowOf(owned.name)).queryByRole('checkbox')).toBeNull();
-    expect(within(rowOf(owned.name)).getByText('Only Alex or Brittany can mark this secured')).toBeInTheDocument();
-    cleanup();
-    for (const me of ['Alex', 'Brittany'] as const) {
+    for (const me of ['Lazza', 'Alex', 'Brittany'] as const) {
       const user = await mountReal(me);
       const tick = () => within(rowOf(owned.name)).getByRole('checkbox', { name: owned.name });
       await user.click(tick());
@@ -530,11 +534,11 @@ describe('C3 over the real catalogue', () => {
     }
   });
 
-  it('with nothing claimed, none of the five sees a checkbox on any row, and each row says Claim it first', async () => {
+  it('with nothing claimed, each of the five sees a checkbox on every row, and no row says Claim it first', async () => {
     for (const me of PEOPLE) {
       await mountReal(me);
-      expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
-      expect(screen.getAllByText('Claim it first')).toHaveLength(ids.length);
+      expect(screen.getAllByRole('checkbox')).toHaveLength(ids.length);
+      expect(screen.queryByText('Claim it first')).toBeNull();
       cleanup();
     }
   });
@@ -573,9 +577,10 @@ describe('task screen shell', () => {
 
 describe('Supply runs wording', () => {
   const book: DayBooking = { id: 'book:train', label: 'Ella train', status: 'open', opensOn: null, bookBy: null, owner: null };
-  const row = (o: Partial<SupplyRow>): SupplyRow => ({ id: 'book:train', label: 'Ella train', hint: '', done: [], mine: false, note: '', saved: '', ...o });
+  // Changed deliberately (Brittany 2026-12-16): a row carries shared details instead of my private note, and no "mine" flag.
+  const row = (o: Partial<SupplyRow>): SupplyRow => ({ id: 'book:train', label: 'Ella train', hint: '', done: [], details: '', draft: '', saved: '', ...o });
   const board = (rows: SupplyRow[], left: number, me: Person | null = 'Alex', spy = false) =>
-    render(<SupplyBoard spy={spy} pending={false} rows={rows} left={left} me={me} hasCalendar={false} onBack={vi.fn()} onCalendar={vi.fn()} onTick={vi.fn()} onClaim={vi.fn()} onNote={vi.fn()} />);
+    render(<SupplyBoard spy={spy} pending={false} rows={rows} left={left} me={me} hasCalendar={false} onBack={vi.fn()} onCalendar={vi.fn()} onTick={vi.fn()} onClaim={vi.fn()} onDetails={vi.fn()} />);
 
   it('never says All done above a stay that is still being replaced', () => {
     board([row({ done: ['Brittany'] }), row({ id: 'stay:Ella', label: 'Stay in Ella', waiting: STAY_COPY.replacing(false, 'Ella') })], 0);

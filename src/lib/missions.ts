@@ -64,17 +64,16 @@ export function missionFiles(i: MissionInput): MissionFileInfo[] {
   ];
 }
 
-/** Each person's own missions: their flights, the areas they scout, the bookings they own. Unclaimed bookings are nobody's yet. */
+/** Each person's own missions: the areas they scout, the bookings they own. Unclaimed bookings are nobody's yet; flights are off To do (Brittany 2026-12-16). */
 export function crewReadiness(i: MissionInput): { people: { name: Person; done: number; total: number }[]; percent: number } {
   const areas = stayAreas(i);
   const people = PEOPLE.map(name => {
     const scouted = areas.filter(a => a.scout === name);
     const owned = i.model.bookings.filter(b => b.owner === name);
-    const flights = i.model.missing.flights.includes(name) ? 0 : 1;
-    return { name, done: flights + scouted.filter(a => !a.duty).length + owned.filter(b => b.status === 'done').length, total: 1 + scouted.length + owned.length };
+    return { name, done: scouted.filter(a => !a.duty).length + owned.filter(b => b.status === 'done').length, total: scouted.length + owned.length };
   });
   const sum = (k: 'done' | 'total') => people.reduce((n, p) => n + p[k], 0);
-  return { people, percent: Math.round((100 * sum('done')) / sum('total')) };
+  return { people, percent: sum('total') ? Math.round((100 * sum('done')) / sum('total')) : 100 };
 }
 
 // A game-feel choice, not data: the share of a person's own tasks done (in percent) that reaches Level 2, 3 and 4.
@@ -90,19 +89,18 @@ export const toNextLevel = (done: number, total: number): number | null => {
 export const bookingRank = (b: { bookBy: string | null; id: string; owner: Person | null }, me: Person) =>
   `${b.bookBy ? `0${b.bookBy}` : `1${b.id === 'book:train' ? 0 : 1}`}${b.owner === me ? 0 : 1}`;
 
-/** One most urgent open task for this person: a booking, then their scout duty, then their flights. */
+/** One most urgent open task for this person: a booking, then their scout duty. */
 export function nextMove(me: Person, i: MissionInput): Move | null {
   const due = i.model.bookings
     .filter(b => bookable(b) && (b.owner === null || b.owner === me))
     .sort((a, b) => (bookingRank(a, me) < bookingRank(b, me) ? -1 : 1))[0];
   if (due) return { file: 'supply', id: due.id, ...(due.bookBy ? { deadline: due.bookBy } : {}), label: `${due.owner ? 'Book' : 'Claim'} ${due.label}` };
   const dry = stayAreas(i).find(a => a.scout === me && a.duty);
-  if (dry) return { file: 'stays', id: dry.area, label: `Find ${dry.what} for ${dry.area}` };
-  return i.model.missing.flights.includes(me) ? { file: 'touchdown', label: 'Add your flights' } : null;
+  return dry ? { file: 'stays', id: dry.area, label: `Find ${dry.what} for ${dry.area}` } : null;
 }
 
-/** Spy mode lasts only while a mission file with work in it is open; an empty file would otherwise hold it on forever. */
-export const spyActive = (i: MissionInput): boolean => missionFiles(i).some(f => f.total > 0 && !f.complete);
+/** Spy mode lasts only while a To do file with work in it is open; an empty file would otherwise hold it on forever. Touchdown is the Organiser's only. */
+export const spyActive = (i: MissionInput): boolean => missionFiles(i).some(f => f.id !== 'touchdown' && f.total > 0 && !f.complete);
 
 /** The game parts (levels, stamps, board): on whenever spy mode is, and kept on once a route exists, so finishing the last task does not switch the look. */
 export const gameOn = (i: MissionInput): boolean => i.plan !== null || spyActive(i);

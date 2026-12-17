@@ -63,8 +63,10 @@ describe('Mission complete', () => {
     expect(view.container.innerHTML).toBe('');
   });
 
+  // Changed deliberately (Brittany 2026-12-16): flights are off To do, so an unticked booking is the open mission here.
   it('while a mission is open it does not show, and does not use up the flag', async () => {
-    seed('Antek');
+    seed();
+    put('tp:tripadmin:Brittany', { name: 'Brittany', items: Object.fromEntries(ADMIN_IDS.map(id => [id, { done: id !== 'book:train', doneAt: AT }])), updatedAt: AT });
     const { view } = mount();
     await new Promise(r => setTimeout(r, 30));
     expect(view.container.innerHTML).toBe('');
@@ -124,7 +126,9 @@ describe('Mission complete', () => {
     expect(finaleDue('Lazza', i)).toBe(true);
     expect(finaleDue('Mum', i)).toBe(false);
     expect(finaleDue(null, i)).toBe(false);
-    expect(finaleDue('Lazza', { ...i, model: { ...i.model, missing: { ...i.model.missing, flights: ['Antek' as const] } } })).toBe(false);
+    // Changed deliberately (Brittany 2026-12-16): missing flights no longer hold the finale back; an open booking does.
+    expect(finaleDue('Lazza', { ...i, model: { ...i.model, missing: { ...i.model.missing, flights: ['Antek' as const] } } })).toBe(true);
+    expect(finaleDue('Lazza', { ...i, model: { ...i.model, bookings: [{ id: 'book:train', label: 'Train', status: 'open' as const, opensOn: null, bookBy: null, owner: null }] } })).toBe(false);
     markFinaleSeen();
     expect(finaleDue('Lazza', i)).toBe(false);
   });

@@ -18,7 +18,7 @@ export default function CrewRing({ percent, people }: { percent: number; people:
         {people.map(p => (
           <div className="spy-agent" key={p.name}>
             <span className="spy-av" title={p.name}>{initials(p.name)}</span>
-            <div className="spy-bar"><span style={{ width: `${(100 * p.done) / p.total}%` }} /></div>
+            <div className="spy-bar"><span style={{ width: `${p.total ? (100 * p.done) / p.total : 100}%` }} /></div>
             <span className="spy-lvl">{`L${levelOf(p.done, p.total)}`}</span>
           </div>
         ))}

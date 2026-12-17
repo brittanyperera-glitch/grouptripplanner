@@ -122,9 +122,9 @@ describe('tasksFor: scout, flights, ideas, fun', () => {
     expect(t[0]).toMatchObject({ id: 'scout:Cultural Triangle', kind: 'stay', file: 'stays', open: { sub: 'stays', target: 'Cultural Triangle' } });
   });
 
-  it('missing flights is an Add your flights task', () => {
-    const t = tasksFor('Antek', input(decided(), [], ['Antek']), EXTRA);
-    expect(t).toEqual([{ id: 'flights', kind: 'flights', file: 'touchdown', label: 'Add your flights', owed: true, open: { sub: 'flights' } }]);
+  // Changed deliberately (Brittany 2026-12-16): "remove flights from to dos"; Flights stays reachable from Route.
+  it('missing flights is not a task', () => {
+    expect(tasksFor('Antek', input(decided(), [], ['Antek']), EXTRA)).toEqual([]);
   });
 
   it('Brittany with 2 pending ideas gets Ideas waiting (2), and a friend never does', () => {
@@ -135,12 +135,13 @@ describe('tasksFor: scout, flights, ideas, fun', () => {
   });
 
   it('bingo and awards come last, are not owed and are not counted', () => {
-    const t = tasksFor('Antek', input(decided(), [], ['Antek']), { bingoMade: false, awardsUnseen: true, ideasPending: 0 });
-    expect(t.map(x => [x.label, x.owed])).toEqual([['Add your flights', true], ['Make your travel bingo card', false], ['See the group awards', false]]);
+    // Changed deliberately (Brittany 2026-12-16): flights are off To do, so a Book task stands in as the owed one.
+    const t = tasksFor('Antek', input(decided(), [booking('Train', { owner: 'Antek' })], ['Antek']), { bingoMade: false, awardsUnseen: true, ideasPending: 0 });
+    expect(t.map(x => [x.label, x.owed])).toEqual([['Book Train', true], ['Make your travel bingo card', false], ['See the group awards', false]]);
     // Changed deliberately (Brittany 2026-12-16): the bingo to-do opens the Bingo tab.
     expect(t.slice(1).map(x => x.open)).toEqual([{ tab: 'Bingo' }, { overlay: 'awards' }]);
     expect(owedCount(t)).toBe(1);
-    expect(nextTask(t)?.label).toBe('Add your flights');
+    expect(nextTask(t)?.label).toBe('Book Train');
   });
 
   it('only bingo and awards left: nextTask is null and owedCount is 0', () => {
@@ -149,10 +150,11 @@ describe('tasksFor: scout, flights, ideas, fun', () => {
     expect(owedCount(t)).toBe(0);
   });
 
-  it('order is bookings, stays step, scout, flights, ideas', () => {
+  // Changed deliberately (Brittany 2026-12-16): no flights step, even with her flights missing.
+  it('order is bookings, stays step, scout, ideas', () => {
     const s = state({ suggestions: AREAS5.flatMap(a => stay(a)), scouts: { ...ALEX_SCOUTS, Colombo: 'Brittany' } });
     const t = tasksFor('Brittany', input(s, [booking('Train', { owner: 'Brittany' })], ['Brittany']), { ...EXTRA, ideasPending: 1 });
-    expect(t.map(x => x.id)).toEqual(['booking:Train', 'stay:quiz', 'scout:Colombo', 'flights', 'ideas']);
+    expect(t.map(x => x.id)).toEqual(['booking:Train', 'stay:quiz', 'scout:Colombo', 'ideas']);
   });
 });
 
@@ -160,7 +162,8 @@ describe('youLine', () => {
   it('names the first owed task for that file, and says nothing to do when there is none', () => {
     const t = tasksFor('Antek', input(decided(), [booking('Train', { owner: 'Antek' })], ['Antek']), EXTRA);
     expect(youLine('supply', t)).toBe('You: Book Train');
-    expect(youLine('touchdown', t)).toBe('You: Add your flights');
+    // Changed deliberately (Brittany 2026-12-16): no flights task, so nothing to do in Touchdown.
+    expect(youLine('touchdown', t)).toBe('You: nothing to do');
     expect(youLine('stays', t)).toBe('You: nothing to do');
   });
 });

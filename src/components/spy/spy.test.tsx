@@ -136,10 +136,11 @@ describe('the kit on real mission data', () => {
 
   it('the next move names the task, the agent and the way to the next level, and starts on tap', () => {
     const start = vi.fn();
-    const move = nextMove('Antek', input)!;
-    render(<NextMove me="Antek" move={move} done={1} total={5} onStart={start} />);
-    expect(screen.getByText('Add your flights')).toBeTruthy();
-    expect(screen.getByText('Agent Antek · Level 1 · 1 task to Level 2')).toBeTruthy();
+    // Changed deliberately (Brittany 2026-12-16): flights are never a next move, so Alex's own open booking is.
+    const move = nextMove('Alex', input)!;
+    render(<NextMove me="Alex" move={move} done={1} total={5} onStart={start} />);
+    expect(screen.getByText('Book Train')).toBeTruthy();
+    expect(screen.getByText('Agent Alex · Level 1 · 1 task to Level 2')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Start mission' }));
     expect(start).toHaveBeenCalledWith(move);
   });
