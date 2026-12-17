@@ -21,7 +21,8 @@ describe('Raw choice history page', () => {
     window.location.hash = '#/raw-tp-raw-local';
     render(<Raw store={store} />);
     expect(await screen.findByText('9 days')).toBeInTheDocument();
-    expect(screen.getAllByRole('table')).toHaveLength(5);
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member.
+    expect(screen.getAllByRole('table')).toHaveLength(6);
     expect(screen.getByRole('button', { name: 'Download CSV' })).toBeInTheDocument();
   });
 });

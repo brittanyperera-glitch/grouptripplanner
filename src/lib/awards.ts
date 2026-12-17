@@ -1,4 +1,4 @@
-import { PEOPLE, type AppState, type Category, type Genre, type Item, type Person, type Slot, type Tier } from '../types';
+import { FOUNDERS, type AppState, type Category, type Genre, type Item, type Person, type Slot, type Tier } from '../types';
 import { tierOf } from './ranking';
 
 export interface Award { id: string; winners: Person[]; value: number; unit: string }
@@ -19,10 +19,11 @@ export function seaItemIds(items: Item[], genres: Genre[]): { ids: Set<string>; 
 
 export interface Fork { forkId: string; a: string[]; b: string[] }
 
+// The five who rated and voted (FOUNDERS): Robbie joined after the rounds these awards are drawn from.
 /** Own Must/Keen places each person voted away in the group rounds (the side they did not pick, or a genre 'drop'). */
 export function favesGivenUp(state: AppState, forks: Fork[]): number[] {
   const byId = new Map(forks.map(f => [f.forkId, f]));
-  return PEOPLE.map(p => {
+  return FOUNDERS.map(p => {
     const ranking = state.responses[p]?.ranking;
     if (!ranking) return 0;
     const fave = (id: string) => { const t = tierOf(ranking, id); return t === 'must' || t === 'keen'; };
@@ -68,7 +69,7 @@ export function groupAwards(state: AppState, items: Item[], genres: Genre[], for
   ];
   const out: Award[] = [];
   for (const r of rules) {
-    const scores = PEOPLE.map(p => {
+    const scores = FOUNDERS.map(p => {
       const ranking = state.responses[p]?.ranking;
       if (!ranking) return 0;
       let n = 0;
@@ -76,14 +77,14 @@ export function groupAwards(state: AppState, items: Item[], genres: Genre[], for
       return n;
     });
     const top = Math.max(...scores);
-    const winners = PEOPLE.filter((_, i) => scores[i] === top);
+    const winners = FOUNDERS.filter((_, i) => scores[i] === top);
     // An award all five share says nothing about anyone, so it is left out like an all-zero one.
-    if (top > 0 && winners.length < PEOPLE.length) out.push({ id: r.id, winners, value: top, unit: r.unit[top === 1 ? 0 : 1] });
+    if (top > 0 && winners.length < FOUNDERS.length) out.push({ id: r.id, winners, value: top, unit: r.unit[top === 1 ? 0 : 1] });
   }
   // Brittany 2026-10-16: "biggest wetwipe = biggest pushover: gave up the most of their own faves for the group rounds".
   const given = favesGivenUp(state, forks);
   const topGiven = Math.max(...given);
-  const wipes = PEOPLE.filter((_, i) => given[i] === topGiven);
-  if (topGiven > 0 && wipes.length < PEOPLE.length) out.push({ id: 'wetwipe', winners: wipes, value: topGiven, unit: topGiven === 1 ? 'fave given up' : 'faves given up' });
+  const wipes = FOUNDERS.filter((_, i) => given[i] === topGiven);
+  if (topGiven > 0 && wipes.length < FOUNDERS.length) out.push({ id: 'wetwipe', winners: wipes, value: topGiven, unit: topGiven === 1 ? 'fave given up' : 'faves given up' });
   return out;
 }

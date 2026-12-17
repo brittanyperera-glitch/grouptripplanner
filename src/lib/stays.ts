@@ -1,4 +1,4 @@
-import { PEOPLE, isGuest, stayForkId } from '../types';
+import { FOUNDERS, isGuest, stayForkId } from '../types';
 import type { Area, CrewStays, Fallen, Hub, Leg, Plan, PlaceSuggestion, Player, PrefAnswer, StayPin, StayRank, StayType, Vote } from '../types';
 import { VOTES_TO_RESOLVE } from './group';
 import { isExtraKey, parseNights, stretchLevel } from './prefs';
@@ -85,8 +85,8 @@ export function nightsWarnings(stay: PlaceSuggestion, nightsInArea: number, maxN
   return { count: [...byLimit.values()].reduce((a, b) => a + b, 0), messages };
 }
 
-/** The five crew, plus the guest using the sandbox. */
-export const stayParticipants = (me: Player | null): Player[] => (isGuest(me) ? [...PEOPLE, me] : [...PEOPLE]);
+/** The five crew, plus the guest using the sandbox. Robbie joined after the stays vote opened, so locking, ranking and votes wait only for the five. */
+export const stayParticipants = (me: Player | null): Player[] => (isGuest(me) ? [...FOUNDERS, me] : [...FOUNDERS]);
 
 export const voteOpen = (crew: Partial<Record<Player, CrewStays>>, participants: Player[], forceOpen = false): boolean =>
   forceOpen || participants.every(p => crew[p]?.locked === true);

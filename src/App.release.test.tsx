@@ -119,6 +119,14 @@ describe('released app, Route and To do tabs', () => {
     expect(screen.queryByRole('button', { name: 'Replay mission' })).toBeNull();
   });
 
+  it('Robbie, who joined after the votes closed and has no row, opens straight on the tabs instead of rating every place', async () => {
+    seed('Robbie', true);
+    localStorage.removeItem('tp:resp:Robbie');
+    render(<App />);
+    expect((await screen.findAllByRole('tab'))[0]).toHaveAccessibleName(/^Route/);
+    expect(screen.queryByText(/How many days/i)).toBeNull();
+  });
+
   it('the route is the first tab, not a link inside the board', async () => {
     seed('Lazza', true);
     render(<App />);

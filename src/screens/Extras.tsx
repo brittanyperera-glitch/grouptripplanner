@@ -2,7 +2,7 @@ import { useState } from 'react';
 import ItemSheet from '../components/ItemSheet';
 import { Cover } from '../components/PhotoCard';
 import { useApp } from '../state';
-import { PEOPLE } from '../types';
+import { FOUNDERS } from '../types';
 import type { GroupResult, Item } from '../types';
 
 export default function Extras({ group }: { group: GroupResult }) {
@@ -22,7 +22,7 @@ export default function Extras({ group }: { group: GroupResult }) {
                 <span className="is-copy">
                   <span className="is-rname">{item?.name ?? e.id}</span>
                   {item && <span className="is-meta">{item.hours} h</span>}
-                  <span className="is-meta">{e.who.length} of {PEOPLE.length} want it</span>
+                  <span className="is-meta">{e.who.length} of {FOUNDERS.length} want it</span>
                 </span>
               </button>
             </li>

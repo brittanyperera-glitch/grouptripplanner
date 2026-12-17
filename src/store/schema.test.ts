@@ -45,7 +45,11 @@ describe('supabase/schema.sql', () => {
     // 5 since place_suggestions (2026-10-16); stays_admin has no name column; measured 5 in schema.sql.
     // 6 since trip_admin (2026-10-17), one row per person; measured 6 in schema.sql.
     // 7 since complaints (2026-10-20), one row per complaint; measured 7 in schema.sql.
-    expect(sql.match(/check \(name in \('Brittany','Alex','Antek','Lazza','Saulie'\)\)/g)).toHaveLength(7);
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member.
+    expect(sql.match(/check \(name in \('Brittany','Alex','Antek','Lazza','Saulie','Robbie'\)\)/g)).toHaveLength(7);
+    expect(sql).not.toMatch(/'Saulie'\)/);
+    // travellers is written as name = any (array[...]), which the line above misses.
+    expect(sql).not.toMatch(/'Saulie'\]/);
     expect(sql).toMatch(/flex boolean not null default false/);
     // Changed deliberately (Brittany 2026-10-17): row events deliver nothing under the trip lock (supabase.ts syncs on a broadcast ping), so the publication block was dead config and is gone.
     expect(sql).not.toMatch(/alter publication/);

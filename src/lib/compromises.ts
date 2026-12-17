@@ -1,4 +1,4 @@
-import { AREA_HUB, PEOPLE } from '../types';
+import { AREA_HUB, FOUNDERS } from '../types';
 import type { AppState, GroupResult, Hub, Item } from '../types';
 import { tierOf } from './ranking';
 import { andList } from './text';
@@ -30,13 +30,13 @@ export function compromises(group: GroupResult, state: Pick<AppState, 'responses
     return hub && stops.includes(hub) ? hub : last;
   };
   const rated = (id: string, tier: 'must' | 'skip') =>
-    PEOPLE.filter(p => { const r = state.responses[p]; return !!r && tierOf(r.ranking, id) === tier; });
+    FOUNDERS.filter(p => { const r = state.responses[p]; return !!r && tierOf(r.ranking, id) === tier; });
 
   // Latest vote per person on a fork, as counts for each side.
   const tally = (forkId: string) => {
     // The five crew only, as in group.ts: a guest vote never moves what the real group sees (Brittany 2026-10-17).
     const n = { a: 0, b: 0 };
-    latestVotes(state.votes, forkId, PEOPLE).forEach(c => { n[c]++; });
+    latestVotes(state.votes, forkId, FOUNDERS).forEach(c => { n[c]++; });
     return n;
   };
 

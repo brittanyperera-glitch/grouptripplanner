@@ -175,11 +175,13 @@ export interface StayStatus {
 
 export function stayStatus(ctx: StayCtx): StayStatus {
   const me = ctx.crewOf[ctx.me];
-  const quizDone = me?.quizDone === true, locked = me?.locked === true;
+  // Someone who joined after the stays vote (Robbie) follows the group's step and owes none of it.
+  const outside = !ctx.participants.includes(ctx.me);
+  const quizDone = outside || me?.quizDone === true, locked = outside || me?.locked === true;
   const mine = ctx.suggestions.filter(s => s.kind === 'stay' && s.name === ctx.me && s.status === 'live' && ctx.areas.includes(s.area));
   const open = voteOpen(ctx.crewOf, ctx.participants);
   const need = rankAreas(ctx);
-  const ranked = need.every(a => rankedBy(ctx, ctx.me, a));
+  const ranked = outside || need.every(a => rankedBy(ctx, ctx.me, a));
   return {
     quizDone, locked, open, mine, lockedCount: ctx.participants.filter(p => ctx.crewOf[p]?.locked).length,
     rankAreas: need, ranked, ...flow({ quizDone, mine: mine.length, locked, voteOpen: open, ranked }),

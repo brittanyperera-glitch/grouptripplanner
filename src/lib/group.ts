@@ -1,4 +1,4 @@
-import { PACE_HOURS, PEOPLE, type AppState, type Genre, type GroupResult, type Item, type Knockout, type Leg, type Pace, type Player, type Plan, type ReleasePlan, type Response } from '../types';
+import { FOUNDERS, PACE_HOURS, type AppState, type Genre, type GroupResult, type Item, type Knockout, type Leg, type Pace, type Player, type Plan, type ReleasePlan, type Response } from '../types';
 import { mustFitDays, plan } from './planner';
 import { KNOCKED_MUST, score, scoresFor, tierOf } from './ranking';
 import type { Release } from './release';
@@ -6,10 +6,11 @@ import { applyDayEdits } from './tripPlan';
 import { genreForkId, genreRoundForkId, NORTH_AREAS, REGION_FORK, tallySides } from './votes';
 
 export const VOTES_TO_RESOLVE = 3; // majority of 5
+// Every rating, vote and Finalize list below counts FOUNDERS: the five decided before Robbie joined, so his rows never reopen or flip it.
 
 /** All five have submitted. `draft` counts one person's unsent draft instead of their stored row. */
 export const allSubmitted = (responses: AppState['responses'], draft?: { name: Player; submitted: boolean }): boolean =>
-  PEOPLE.every(p => (draft && p === draft.name ? draft.submitted : responses[p]?.submitted));
+  FOUNDERS.every(p => (draft && p === draft.name ? draft.submitted : responses[p]?.submitted));
 
 // The plan the open questions were measured on, for tests: every drop side must be a subset of it.
 export const measuredOn = new WeakMap<GroupResult, Plan>();
@@ -49,14 +50,14 @@ function medianPace(paces: Pace[]): Pace {
 export function groupResult(state: AppState, allItems: Item[], legs: Leg[], genres: Genre[] = [], releaseIn: Release | ReleasePlan | null = null): GroupResult {
   // Empty items turns the released plan off (release.ts), so it must not plan with nothing forced in.
   const release = releaseIn?.items.length ? releaseIn : null;
-  const rs = PEOPLE.map(p => state.responses[p]).filter((r): r is Response => !!r);
+  const rs = FOUNDERS.map(p => state.responses[p]).filter((r): r is Response => !!r);
   const open = allSubmitted(state.responses);
   const days = release?.days ?? (rs.length ? Math.min(...rs.map(daysOf)) : 9);
   const pace = release?.pace ?? medianPace(rs.flatMap(r => (r.pace === null ? [] : [r.pace])));
   // A released plan is already decided, so one member starting over must not take it away from the other four.
   if (!open && !release) return { open, days, pace, base: null, knockouts: [], results: [], final: null, extras: [], knocked: [], finalized: [], locked: false };
 
-  const sealed = rs.length === PEOPLE.length && rs.every(r => r.final);
+  const sealed = rs.length === FOUNDERS.length && rs.every(r => r.final);
   // Late items never enter the rated stages, sealed or not, so the fifth Finalize list cannot change them (B1).
   const lateAll = allItems.filter(i => i.late === true);
   // The one exception: a live suggestion the organiser listed in the release is part of the decided plan.
@@ -83,7 +84,7 @@ export function groupResult(state: AppState, allItems: Item[], legs: Leg[], genr
     const edits = (release as Partial<ReleasePlan>).dayEdits ?? []; // a Release is a ReleasePlan without edits
     const edited = edits.length ? applyDayEdits(P, edits, PACE_HOURS[pace], items) : null;
     const final = edited?.plan ?? P;
-    return { open: true, days, pace, base: P, knockouts: [], results: [], final, extras: extrasFor(keep, new Set(release.ruledOut)), knocked: [], finalized: [...PEOPLE], locked: true, released: true, ...(edited ? { warnings: edited.warnings } : {}) };
+    return { open: true, days, pace, base: P, knockouts: [], results: [], final, extras: extrasFor(keep, new Set(release.ruledOut)), knocked: [], finalized: [...FOUNDERS], locked: true, released: true, ...(edited ? { warnings: edited.warnings } : {}) };
   }
 
   const F = new Set<string>(), O = new Set<string>();
@@ -103,7 +104,7 @@ export function groupResult(state: AppState, allItems: Item[], legs: Leg[], genr
   const settle = (picked: Plan) => { const next = run(F, O); return next.score > picked.score + EPS ? next : picked; };
   const baseP = run(F, O);
   const rated = (id: string, t: 'must' | 'keen') => rs.filter(r => tierOf(r.ranking, id) === t).length;
-  const tallyFor = (forkId: string) => tallySides(state.votes, forkId, PEOPLE);
+  const tallyFor = (forkId: string) => tallySides(state.votes, forkId, FOUNDERS);
   const contested = ids
     .filter(id => !baseP.chosen.includes(id) && (rated(id, 'must') >= 1 || rated(id, 'keen') >= 2))
     .sort((x, y) => scores[y] - scores[x] || (x < y ? -1 : 1));
@@ -213,7 +214,7 @@ export function groupResult(state: AppState, allItems: Item[], legs: Leg[], genr
     const settledIn = new Set(results.flatMap(r => (r.forkId.startsWith('ko:') && r.winner === 'a' ? [r.a[0]] : [])));
     const rounds = new Map<string, number>(); // keep votes resolved per genre
     const tallyOf = (gid: string, id: string) => {
-      const { a, b } = tallySides(state.votes, genreForkId(gid, id), PEOPLE);
+      const { a, b } = tallySides(state.votes, genreForkId(gid, id), FOUNDERS);
       return { keep: a, drop: b };
     };
     for (let settled = true; settled;) {
@@ -231,11 +232,11 @@ export function groupResult(state: AppState, allItems: Item[], legs: Leg[], genr
           const { keep, drop } = tally[id];
           if (keep.length >= VOTES_TO_RESOLVE) return 'keep';
           if (drop.length >= VOTES_TO_RESOLVE) return 'drop';
-          return keep.length + drop.length === PEOPLE.length ? (keep.length >= drop.length ? 'keep' : 'drop') : null;
+          return keep.length + drop.length === FOUNDERS.length ? (keep.length >= drop.length ? 'keep' : 'drop') : null;
         };
         if (ask.some(id => verdict(id) === null)) {
           if (allFinal) continue;
-          const voters = PEOPLE.filter(p => ask.every(id => tally[id].keep.includes(p) || tally[id].drop.includes(p)));
+          const voters = FOUNDERS.filter(p => ask.every(id => tally[id].keep.includes(p) || tally[id].drop.includes(p)));
           open.push({ forkId, a: ask, b: already, votes: { a: voters, b: [] }, genre: { id: g.id, tally } });
           ask.forEach(id => claimed.add(id));
           continue;
@@ -357,7 +358,7 @@ export function groupResult(state: AppState, allItems: Item[], legs: Leg[], genr
   const final = knockouts.length ? null : P;
   const kept = new Set((final ?? baseP).chosen);
   const extras = extrasFor(kept, genreDropped);
-  const out: GroupResult = { open, days, pace, base: baseP, knockouts, results, final, extras, knocked: [...knocked].sort(), finalized, locked: finalized.length === PEOPLE.length, ...(held ? { held } : {}) };
+  const out: GroupResult = { open, days, pace, base: baseP, knockouts, results, final, extras, knocked: [...knocked].sort(), finalized, locked: finalized.length === FOUNDERS.length, ...(held ? { held } : {}) };
   measuredOn.set(out, P);
   return out;
 }

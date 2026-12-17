@@ -1,4 +1,4 @@
-import { PEOPLE } from '../types';
+import { FOUNDERS } from '../types';
 import type { AppState, GroupResult, Plan, Player } from '../types';
 import type { Award } from './awards';
 import { outstanding } from './outstanding';
@@ -28,7 +28,7 @@ export interface OpenCtx {
 export const isFinalizing = (g: GroupResult): boolean => g.open && g.knockouts.length === 0 && !!g.final && !g.locked;
 
 /** A late item reopened a decided route: all five saved a Finalize list, one vote is open, and the group still holds the plan. */
-export const isReopened = (g: GroupResult, state: Pick<AppState, 'responses'>): boolean => !g.final && !!g.held && PEOPLE.every(p => !!state.responses[p]?.final);
+export const isReopened = (g: GroupResult, state: Pick<AppState, 'responses'>): boolean => !g.final && !!g.held && FOUNDERS.every(p => !!state.responses[p]?.final);
 
 /**
  * The route the group has decided, or null: the locked plan, or the plan held while a late item's vote is open.

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import catalogue from '../data/catalogue.json';
 import { LocalStore } from '../store/local';
 import { AppProvider } from '../state';
-import { emptyRanking, PEOPLE } from '../types';
+import { emptyRanking, FOUNDERS } from '../types';
 import type { GroupResult, Item, Person, Plan, Response } from '../types';
 import Knockouts from './Knockouts';
 import { DayRows } from './MyTrip';
@@ -101,7 +101,9 @@ describe('waiting screen', () => {
     const tiles = document.querySelectorAll('.bs-p');
     expect(tiles).toHaveLength(5);
     expect(document.querySelectorAll('.bs-p svg.avatar-art')).toHaveLength(5);
-    for (const p of PEOPLE) {
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. Rating closed before he joined, so the strip is the five and never waits on him.
+    expect(screen.queryByRole('listitem', { name: /^Robbie/ })).toBeNull();
+    for (const p of FOUNDERS) {
       const tile = screen.getByRole('listitem', { name: new RegExp(`^${p}`) });
       const done = p === 'Alex';
       expect(tile).toHaveAttribute('data-done', String(done));
@@ -123,7 +125,8 @@ describe('local demo votes', () => {
     expect(localStorage.getItem('tp:resp:Brittany')).toBeNull();
     const alex = JSON.parse(localStorage.getItem('tp:resp:Alex')!) as Response;
     expect(alex.ranking.must).toEqual([[ids[0]]]);
-    const others = PEOPLE.filter(p => p !== 'Brittany' && p !== 'Alex');
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. The fake votes fill the five's rows only.
+    const others = FOUNDERS.filter(p => p !== 'Brittany' && p !== 'Alex');
     const rows = others.map(p => JSON.parse(localStorage.getItem(`tp:resp:${p}`)!) as Response);
     for (const r of rows) {
       expect(r.submitted).toBe(true);

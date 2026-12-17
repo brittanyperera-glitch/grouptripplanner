@@ -273,7 +273,9 @@ const openApp = async (page: import('@playwright/test').Page, allDone = false) =
     put('tp:staysadmin', { pins: (areas as string[]).map(a => ({ area: a, suggestionId: `s-${a}`, at })), scouts: {}, closed: [] });
     put('tp:travellers', Object.fromEntries((people as string[]).map(p => [p, { name: p, arriveLocal: `${trip}T09:00`, arriveFlight: null, departLocal: `${trip}T09:00`, departFlight: null, updatedAt: at }])));
     put('tp:tripadmin:Brittany', { name: 'Brittany', items: Object.fromEntries([...(books as string[]), ...(areas as string[]).map(a => `stay:${a}`)].map(id => [id, { done: true, doneAt: at }])), updatedAt: at });
-  }, [seed, REVEAL_KEY, allDone, TRIP, AT, bookIds, AREAS, NAMES]);
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member. He has no vote rows (he joined late),
+    // but every mission done includes his flights.
+  }, [seed, REVEAL_KEY, allDone, TRIP, AT, bookIds, AREAS, [...NAMES, 'Robbie']]);
   await page.reload();
 };
 

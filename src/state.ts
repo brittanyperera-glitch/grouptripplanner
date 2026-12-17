@@ -9,7 +9,7 @@ import { localAdminKeyOk } from './store/local';
 import { verifyAdminKey, writeAdminKey } from './store/tripKey';
 import { LOAD_TIMEOUT_MS, useTripAccess } from './store/useTripAccess';
 import { WriteQueue } from './store/queue';
-import { applyAdmin, blankCrew, EMPTY_STAYS, emptyRanking, mergeAdmin, mergeAdminItems, PEOPLE } from './types';
+import { applyAdmin, blankCrew, EMPTY_STAYS, emptyRanking, FOUNDERS, mergeAdmin, mergeAdminItems, PEOPLE } from './types';
 import type { AdminItems, AppState, BookingClaim, TripAdminState, CrewStays, Fallen, FinalStore, Item, Leg, Person, PlaceSuggestion, Player, Response, StayPin, StaysAdmin, Store, Traveller, TripSettings, Vote } from './types';
 
 // A quip is one line, or a list the app picks from at random so it doesn't repeat.
@@ -358,7 +358,8 @@ const copy: Copy = copyData;
 export function liveItems(state: AppState): Item[] {
   const base = (catalogue as unknown as { items: Item[] }).items;
   // Late = suggested after voting = no trip member has rated it (the table has no approval timestamp).
-  const ratedByAnyone = new Set(PEOPLE.flatMap(p => state.responses[p]?.rated ?? []));
+  // The five only: Robbie rating a late suggestion after joining must not pull it into the rounds they already voted.
+  const ratedByAnyone = new Set(FOUNDERS.flatMap(p => state.responses[p]?.rated ?? []));
   const suggested: Item[] = state.suggestions.filter(s => s.status === 'live').map(s => ({
     id: `s:${s.id}`, name: s.title, area: s.area, about: s.note, hours: 2, sideTrip: 0,
     slot: 'any', fee: '', suggestedBy: s.name, late: !ratedByAnyone.has(`s:${s.id}`),
