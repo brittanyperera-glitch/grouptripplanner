@@ -44,3 +44,13 @@ button.bg-lockbtn { flex: none; display: inline-flex; align-items: center; justi
 .bg-lockask-row { display: flex; align-items: center; gap: 12px; }
 button.bg-lockyes { flex: none; min-height: 48px; }
 .bg-locked { align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--teal-deep); color: var(--white); font-size: 14px; font-weight: 700; }
+/* Hide squares (Brittany 2026-12-17): show one square to a friend in person. Backs and the flip are view-only. */
+.bg-toggle { all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: var(--r-pill); background: var(--card); box-shadow: var(--shadow-card); font-size: 14px; font-weight: 700; color: var(--ink); }
+.bg-toggle:focus-visible, .bg-flip:focus-visible { outline: 2px solid var(--teal-deep); outline-offset: -4px; }
+.bg-cell.bg-down { background: var(--red-deep); }
+.bg-grid:has(.bg-flip) { perspective: 600px; }
+.bg-flip { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; display: flex; min-height: 44px; min-width: 44px; }
+.bg-face { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 8px 6px; position: relative; text-align: center; font-size: 13px; font-weight: 700; line-height: 1.2; backface-visibility: hidden; }
+.bg-back-face { margin: 5px; padding: 0; border: 2px solid color-mix(in srgb, var(--on-red) 70%, transparent); border-radius: var(--r-photo); background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--on-red) 22%, transparent) 0 2px, transparent 2px 9px); }
+@media (prefers-reduced-motion: no-preference) { .bg-face { animation: bg-flip var(--dur) var(--ease) both; } }
+@keyframes bg-flip { from { transform: rotateY(-90deg); } to { transform: rotateY(0); } }

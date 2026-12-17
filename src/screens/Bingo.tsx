@@ -4,7 +4,7 @@ import { PEOPLE, type BingoCard, type BingoSquare, type Person } from '../types'
 import Avatar from '../components/Avatar';
 import BigState from '../components/BigState';
 import BaseSheet from '../components/Sheet';
-import { IconLeft, IconPlus } from '../components/Icons';
+import { IconGrid, IconLeft, IconPlus } from '../components/Icons';
 import './Stays.css';
 import './Bingo.css';
 
@@ -55,6 +55,11 @@ const COPY = {
   lockAsk: 'Lock your predictions? You can still tick squares, but not change them.',
   lockYes: 'Yes, lock it',
   lockNo: 'Keep editing',
+  hideSquares: 'Hide squares',
+  showAll: 'Show all',
+  emptySq: 'Empty square',
+  backLabel: (n: number) => `Square ${n}, hidden. Show it`,
+  faceLabel: (t: string) => `${t}. Hide it`,
   // Sri Lanka time, where the trip runs (as Organiser shows times).
   locked: (iso: string) => `Locked ${LOCKED_AT.format(new Date(iso)).replace(' at ', ', ')}`,
 };
@@ -132,6 +137,9 @@ export default function Bingo({ onBack }: { onBack?: () => void }) {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [confirmDel, setConfirmDel] = useState(false);
   const [confirmLock, setConfirmLock] = useState(false);
+  // Show mode is view state only, so it is never persisted: up is the one face-up square.
+  const [hiding, setHiding] = useState(false);
+  const [up, setUp] = useState<number | null>(null);
   if (!me) return null;
   // Only my own row is ever read: there is no path to anyone else's cards.
   const cards: BingoCard[] = state.stays?.crew[me]?.bingo ?? [];
@@ -139,8 +147,9 @@ export default function Bingo({ onBack }: { onBack?: () => void }) {
   const find = (id: string) => cards.find(c => c.id === id);
   const patch = (id: string, f: (c: BingoCard) => BingoCard) => persist(cards.map(c => (c.id === id ? f(c) : c)));
 
-  const goList = () => { setConfirmDel(false); setConfirmLock(false); setSheet(null); setView({ kind: 'list' }); };
-  const open = (c: BingoCard) => { setConfirmDel(false); setConfirmLock(false); setView({ kind: 'card', id: c.id }); };
+  const endShow = () => { setHiding(false); setUp(null); };
+  const goList = () => { setConfirmDel(false); setConfirmLock(false); endShow(); setSheet(null); setView({ kind: 'list' }); };
+  const open = (c: BingoCard) => { setConfirmDel(false); setConfirmLock(false); endShow(); setView({ kind: 'card', id: c.id }); };
   const create = () => {
     let n = cards.length + 1;
     while (cards.some(c => c.title === `Card ${n}`)) n++;
@@ -149,9 +158,10 @@ export default function Bingo({ onBack }: { onBack?: () => void }) {
     open(card);
   };
 
-  const header = (onLeft?: () => void) => onLeft && (
+  const header = (onLeft?: () => void, right?: React.ReactNode) => onLeft && (
     <div className="bg-top">
       <button type="button" className="bg-back" aria-label={COPY.back} onClick={onLeft}><IconLeft size={20} /></button>
+      {right}
     </div>
   );
   const lock = <div className="sub bg-lock"><LockIcon />{COPY.lock}</div>;
@@ -185,14 +195,36 @@ export default function Bingo({ onBack }: { onBack?: () => void }) {
     const sq = sheet?.kind === 'square' ? card.squares[sheet.i] : undefined;
     return (
       <div className="body bg">
-        {header(goList)}
+        {header(goList, (
+          <button type="button" className="bg-toggle" onClick={() => { setConfirmDel(false); setConfirmLock(false); if (hiding) endShow(); else setHiding(true); }}>
+            <IconGrid size={18} />{hiding ? COPY.showAll : COPY.hideSquares}
+          </button>
+        ))}
         <div className="bg-banner">
           <h1 className="bg-banner-title display">{card.title}</h1>
           <span className="bg-ball" aria-label={`${ticks(card)} of ${SQUARES} ticked`}>{ticks(card)}/{SQUARES}</span>
         </div>
         <div className="bg-board">
           <div className="bg-grid" role="group" aria-label={card.title}>
-            {card.squares.map((s, i) => filled(s) ? (
+            {hiding ? card.squares.map((s, i) => {
+              const face = up === i;
+              return (
+                <div key={i} className={`bg-cell ${face ? `${s.ticked ? 'on ' : ''}${inLine.has(i) ? 'line ' : ''}${filled(s) ? '' : 'bg-blank'}` : 'bg-down'}`}>
+                  {/* The button stays put so focus survives the flip; only the face inside is swapped. */}
+                  <button type="button" className="bg-flip" aria-label={face ? COPY.faceLabel(filled(s) ? s.text : COPY.emptySq) : COPY.backLabel(i + 1)} onClick={() => setUp(face ? null : i)}>
+                    <span key={face ? 'up' : 'down'} className={face ? 'bg-face' : 'bg-face bg-back-face'}>
+                      {face && (filled(s) ? (
+                        <>
+                          {s.about && <Avatar name={s.about} size={24} />}
+                          <span className="bg-sq-text">{s.text}</span>
+                          {s.ticked && <span className="bg-daub" aria-hidden="true" />}
+                        </>
+                      ) : <span className="bg-sq-text">{COPY.emptySq}</span>)}
+                    </span>
+                  </button>
+                </div>
+              );
+            }) : card.squares.map((s, i) => filled(s) ? (
               <div key={i} className={`bg-cell${s.ticked ? ' on' : ''}${inLine.has(i) ? ' line' : ''}`}>
                 <button type="button" className="bg-sq" aria-pressed={s.ticked}
                   aria-label={`${s.text}, ${s.ticked ? 'ticked' : 'not ticked'}`} onClick={() => tick(i)}>
@@ -215,7 +247,7 @@ export default function Bingo({ onBack }: { onBack?: () => void }) {
           {full ? COPY.full : n === 1 ? COPY.line : n > 1 ? COPY.lines(n) : ''}
         </div>
         {locked && <div className="bg-locked"><LockIcon />{COPY.locked(card.locked!)}</div>}
-        {!locked && ready && (confirmLock ? (
+        {!hiding && !locked && ready && (confirmLock ? (
           <div className="bg-lockask" role="group" aria-label={COPY.lockAsk}>
             <span>{COPY.lockAsk}</span>
             <div className="bg-lockask-row">
@@ -227,7 +259,7 @@ export default function Bingo({ onBack }: { onBack?: () => void }) {
           <button type="button" className="cta bg-lockbtn" onClick={() => setConfirmLock(true)}><LockIcon />{COPY.lockCard}</button>
         ))}
         {lock}
-        <div className="bg-links">
+        {!hiding && <div className="bg-links">
           {!locked && <button type="button" className="bg-link" onClick={() => setSheet({ kind: 'title' })}>{COPY.rename}</button>}
           {confirmDel ? (
             <span className="bg-confirm" role="group" aria-label={COPY.delAsk}>
@@ -238,7 +270,7 @@ export default function Bingo({ onBack }: { onBack?: () => void }) {
           ) : (
             <button type="button" className="bg-link" onClick={() => setConfirmDel(true)}>{COPY.del}</button>
           )}
-        </div>
+        </div>}
         {!locked && sheet?.kind === 'square' && sq && <SquareSheet square={sq} me={me} onClose={() => setSheet(null)} onSave={(t, a) => saveSquare(sheet.i, t, a)} />}
         {!locked && sheet?.kind === 'title' && <TitleSheet title={card.title} onClose={() => setSheet(null)} onSave={t => { patch(card.id, c => (c.locked ? c : { ...c, title: t })); setSheet(null); }} />}
       </div>
