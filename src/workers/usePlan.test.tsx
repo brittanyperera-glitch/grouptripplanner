@@ -5,6 +5,7 @@ import legs from '../data/legs.json';
 import { groupResult } from '../lib/group';
 import { emptyRanking, type AppState, type Item, type Leg, type Person, type Response } from '../types';
 import * as plan from './usePlan';
+import { planQueue } from './planQueue';
 import { useGroupResult } from './usePlan';
 
 const items = catalogue.items as Item[];
@@ -23,15 +24,19 @@ const state = (must: string[]): AppState => ({
 class FakeWorker {
   static all: FakeWorker[] = [];
   onmessage: ((e: { data: unknown }) => void) | null = null;
-  sent: { id: number }[] = [];
+  sent: { id: number; cancel?: boolean }[] = [];
+  onerror: ((e: unknown) => void) | null = null;
   constructor() { FakeWorker.all.push(this); }
-  postMessage(m: { id: number }) { this.sent.push(m); }
+  postMessage(m: { id: number; cancel?: boolean }) { this.sent.push(m); }
   terminate() {}
   reply(id: number, result: unknown) { this.onmessage?.({ data: { id, result } }); }
+  fail(id: number) { this.onmessage?.({ data: { id, error: 'boom' } }); }
+  die() { this.onerror?.({ message: 'script failed' }); }
 }
 
+const reqs = (w: FakeWorker) => w.sent.filter(m => !m.cancel).map(m => m.id);
 const original = (globalThis as { Worker?: unknown }).Worker;
-afterEach(() => { (plan as { resetPlanWorker?: () => void }).resetPlanWorker?.(); vi.useRealTimers(); (globalThis as { Worker?: unknown }).Worker = original; FakeWorker.all = []; });
+afterEach(() => { plan.resetPlanWorker(); vi.useRealTimers(); (globalThis as { Worker?: unknown }).Worker = original; FakeWorker.all = []; });
 
 describe('useGroupResult', () => {
   it('without Worker returns the same result as groupResult', () => {
@@ -53,9 +58,10 @@ describe('useGroupResult', () => {
     rerender({ s: b });
     expect(result.current.loading).toBe(true);
     expect(result.current.data).toBe(ra);
-    expect(w.sent.map(m => m.id)).toEqual([1, 2]);
+    // Changed deliberately (2026-12-16): the worker also gets cancel messages now, so read the requests only.
+    expect(reqs(w)).toEqual([1, 2]);
     rerender({ s: a });
-    expect(w.sent.map(m => m.id)).toEqual([1, 2, 3]);
+    expect(reqs(w)).toEqual([1, 2, 3]);
     act(() => w.reply(3, ra));
     act(() => w.reply(2, rb));
     expect(result.current.data).toBe(ra);
@@ -91,5 +97,68 @@ describe('useGroupResult', () => {
     const w = FakeWorker.all[0];
     act(() => w.reply(w.sent[0].id, groupResult(state(['galle']), items, L)));
     expect(result.current.data).toBe(shown);
+  });
+  it('screens asking the same question share one request', () => {
+    (globalThis as { Worker?: unknown }).Worker = FakeWorker;
+    const a = state(['sigiriya']);
+    const one = renderHook(() => useGroupResult(a, items, L, null));
+    const two = renderHook(() => useGroupResult(a, items, L, null));
+    const w = FakeWorker.all[0];
+    expect(reqs(w)).toEqual([1]);
+    const ra = groupResult(a, items, L);
+    act(() => w.reply(1, ra));
+    expect(one.result.current.data).toBe(ra);
+    expect(two.result.current.data).toBe(ra);
+  });
+
+  it('a screen that leaves before the answer cancels its request', () => {
+    (globalThis as { Worker?: unknown }).Worker = FakeWorker;
+    const { unmount } = renderHook(() => useGroupResult(state(['sigiriya']), items, L, null));
+    unmount();
+    expect(FakeWorker.all[0].sent).toEqual([expect.objectContaining({ id: 1 }), { id: 1, cancel: true }]);
+  });
+
+  it('a worker that dies answers waiting screens from the main thread at once, and later ones never wait', () => {
+    vi.useFakeTimers();
+    (globalThis as { Worker?: unknown }).Worker = FakeWorker;
+    const a = state(['sigiriya']), b = state(['galle']);
+    const first = renderHook(() => useGroupResult(a, items, L, null));
+    act(() => FakeWorker.all[0].die());
+    expect(first.result.current).toEqual({ data: groupResult(a, items, L), loading: false });
+    const later = renderHook(() => useGroupResult(b, items, L, null));
+    expect(later.result.current).toEqual({ data: groupResult(b, items, L), loading: false });
+    expect(reqs(FakeWorker.all[0])).toEqual([1]);
+  });
+
+  it('a request the worker could not compute falls back to the main thread at once', () => {
+    (globalThis as { Worker?: unknown }).Worker = FakeWorker;
+    const a = state(['sigiriya']);
+    const { result } = renderHook(() => useGroupResult(a, items, L, null));
+    act(() => FakeWorker.all[0].fail(1));
+    expect(result.current).toEqual({ data: groupResult(a, items, L), loading: false });
+  });
+
+  it('stops loading when the computation throws on the main thread too', () => {
+    vi.useFakeTimers();
+    (globalThis as { Worker?: unknown }).Worker = FakeWorker;
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = { ...state(['sigiriya']), responses: null } as unknown as AppState;
+    const { result } = renderHook(() => useGroupResult(broken, items, L, null));
+    act(() => { vi.advanceTimersByTime(1500); });
+    expect(result.current.loading).toBe(false);
+    spy.mockRestore();
+  });
+});
+
+describe('planQueue (inside the worker)', () => {
+  it('skips a request cancelled before its turn, answers the rest in order, and reports a throw', async () => {
+    const out: unknown[] = [];
+    const q = planQueue(m => out.push(m), (req) => { if (req.id === 3) throw new Error('bad'); return `r${req.id}`; });
+    q({ id: 1, kind: 'group' } as never);
+    q({ id: 2, kind: 'group' } as never);
+    q({ id: 2, cancel: true } as never);
+    q({ id: 3, kind: 'group' } as never);
+    await new Promise(r => setTimeout(r, 0));
+    expect(out).toEqual([{ id: 1, result: 'r1' }, { id: 3, error: 'bad' }]);
   });
 });

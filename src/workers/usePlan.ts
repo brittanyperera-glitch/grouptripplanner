@@ -18,40 +18,100 @@ export const FALLBACK_MS = 1500;
 
 // One worker for the whole app. Each screen used to start its own, and each fetched the script again: on a slow link
 // that fetch queued behind the trip photos and the screen waited for a worker that never loaded (2026-12-16).
+// Screens asking the same question share one job; a job nobody waits for any more is cancelled in the worker.
+type Answer = { ok: true; data: unknown } | { ok: false };
+interface Job { id: number; listeners: Set<(a: Answer) => void>; timer: ReturnType<typeof setTimeout> | null; fallback(): void }
 let shared: Worker | null = null;
+let broken = false;
 let nextId = 0;
-const waiting = new Map<number, (result: unknown) => void>();
-function planWorker(): Worker {
-  if (!shared) {
-    shared = new Worker(new URL('./plan.worker.ts', import.meta.url), { type: 'module' });
-    shared.onmessage = (e: MessageEvent<{ id: number; result: unknown }>) => {
-      const answer = waiting.get(e.data.id);
-      waiting.delete(e.data.id);
-      answer?.(e.data.result);
+const jobs = new Map<string, Job>();
+const byId = new Map<number, string>();
+
+function settle(jobKey: string, a: Answer) {
+  const job = jobs.get(jobKey);
+  if (!job) return;
+  if (job.timer) clearTimeout(job.timer);
+  jobs.delete(jobKey);
+  byId.delete(job.id);
+  for (const l of job.listeners) l(a);
+}
+/** The main-thread answer: used when the worker is slow, broken or failed this request. */
+function compute(jobKey: string, run: () => unknown) {
+  let a: Answer;
+  try { a = { ok: true, data: run() }; } catch (e) { console.error('plan computation failed', e); a = { ok: false }; }
+  settle(jobKey, a);
+}
+function planWorker(): Worker | null {
+  if (broken) return null;
+  if (shared) return shared;
+  try {
+    const w = new Worker(new URL('./plan.worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (e: MessageEvent<{ id: number; result?: unknown; error?: string }>) => {
+      const jobKey = byId.get(e.data.id);
+      if (jobKey === undefined) return;
+      if (e.data.error === undefined) settle(jobKey, { ok: true, data: e.data.result });
+      else jobs.get(jobKey)?.fallback();
     };
-  }
+    // A worker that fails to load or crashes stays dead: everything waiting, and everything after, runs on the main thread.
+    w.onerror = () => {
+      broken = true; shared = null; w.terminate();
+      for (const job of [...jobs.values()]) job.fallback();
+    };
+    shared = w;
+  } catch { broken = true; }
   return shared;
 }
 /** Tests only: drop the shared worker so the next test starts a fresh one with ids from 1. */
-export function resetPlanWorker() { shared?.terminate(); shared = null; nextId = 0; waiting.clear(); }
+export function resetPlanWorker() {
+  shared?.terminate(); shared = null; broken = false; nextId = 0;
+  for (const job of jobs.values()) if (job.timer) clearTimeout(job.timer);
+  jobs.clear(); byId.clear();
+}
+
+/** Ask for a result; the listener gets exactly one answer unless the returned cancel runs first. */
+function ask(kind: PlanRequest['kind'], key: string, payload: unknown, run: () => unknown, listener: (a: Answer) => void): () => void {
+  const jobKey = `${kind}:${key}`;
+  let job = jobs.get(jobKey);
+  if (!job) {
+    const id = ++nextId;
+    const made: Job = { id, listeners: new Set(), timer: null, fallback: () => compute(jobKey, run) };
+    job = made;
+    jobs.set(jobKey, made);
+    byId.set(id, jobKey);
+    made.listeners.add(listener);
+    const w = planWorker();
+    if (w) {
+      w.postMessage({ id, kind, payload });
+      made.timer = setTimeout(made.fallback, FALLBACK_MS);
+    } else {
+      made.fallback();
+      return () => {};
+    }
+  } else {
+    job.listeners.add(listener);
+  }
+  const mine = job;
+  return () => {
+    mine.listeners.delete(listener);
+    if (mine.listeners.size > 0 || jobs.get(jobKey) !== mine) return;
+    if (mine.timer) clearTimeout(mine.timer);
+    jobs.delete(jobKey);
+    byId.delete(mine.id);
+    shared?.postMessage({ id: mine.id, cancel: true });
+  };
+}
 
 // payload null means "nothing to compute". Without a Worker (jsdom) it computes synchronously.
 function useCompute<T, P>(kind: PlanRequest['kind'], payload: P | null, sync: (p: P) => T): Out<T> {
   const key = useMemo(() => JSON.stringify(payload), [payload]);
   const hasWorker = typeof Worker !== 'undefined';
   const syncData = useMemo(() => (hasWorker || payload === null ? null : sync(payload)), [key, hasWorker]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [done, setDone] = useState<{ key: string; data: T } | null>(null);
+  const [done, setDone] = useState<{ key: string; data: T | null; failed?: boolean } | null>(null);
 
   useEffect(() => {
     if (!hasWorker || payload === null) return;
-    const id = ++nextId;
-    let settled = false;
-    // Whichever answers first wins: the worker, or the main thread once FALLBACK_MS has passed. A later or superseded answer is dropped.
-    const finish = (data: T) => { if (settled) return; settled = true; waiting.delete(id); setDone({ key, data }); };
-    waiting.set(id, r => finish(r as T));
-    planWorker().postMessage({ id, kind, payload });
-    const late = setTimeout(() => finish(sync(payload)), FALLBACK_MS);
-    return () => { settled = true; clearTimeout(late); waiting.delete(id); };
+    // A failed computation keeps the last good data on screen and stops loading rather than spinning forever.
+    return ask(kind, key, payload, () => sync(payload), a => setDone(d => (a.ok ? { key, data: a.data as T } : { key, data: d?.data ?? null, failed: true })));
   }, [key, hasWorker]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (payload === null) return { data: null, loading: false };
