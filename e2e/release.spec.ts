@@ -334,10 +334,11 @@ test('with every mission done the finale shows once on open, its button lands on
 // The four tabs.
 const colomboToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
 
-test('the tab bar is Route, To do, Guide, Me at 320 wide with every label whole', async ({ page }) => {
+test('the tab bar is Route, To do, Guide, Bingo, Me at 320 wide with every label whole', async ({ page }) => {
   await openApp(page);
   await page.setViewportSize({ width: 320, height: 700 });
-  await expect(page.getByRole('tab')).toHaveCount(4);
+  // Changed deliberately (Brittany 2026-12-16): Bingo has its own tab.
+  await expect(page.getByRole('tab')).toHaveCount(5);
   for (const name of ['Route', 'To do', 'Guide', 'Bingo', 'Me']) await expect(page.getByRole('tab', { name, exact: true })).toBeVisible();
   const m = await page.evaluate(() => {
     const bar = document.querySelector('.tabs')!.getBoundingClientRect();
@@ -392,7 +393,8 @@ test('on a trip day with nobody owing there is no To do tab, and a booking on th
     localStorage.setItem('tp:mission-complete-seen', '1');
   }, [colomboToday()]);
   await page.reload();
-  await expect(page.getByRole('tab')).toHaveCount(3);
+  // Changed deliberately (Brittany 2026-12-16): Bingo has its own tab, so Route, Guide, Bingo, Me.
+  await expect(page.getByRole('tab')).toHaveCount(4);
   await expect(page.getByRole('tab', { name: 'To do' })).toHaveCount(0);
   const doors = page.getByRole('list', { name: 'Day bookings' }).getByRole('button');
   const chips = page.getByRole('group', { name: 'Days' }).getByRole('button');
