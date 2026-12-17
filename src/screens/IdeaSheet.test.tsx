@@ -63,7 +63,7 @@ const organiser = async (store: Spy) => {
 };
 
 beforeEach(() => { localStorage.clear(); window.location.hash = ''; window.history.replaceState(null, ''); vi.mocked(motion).mockReturnValue('still'); });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('the day tag in an idea note', () => {
   it('writes "Day N: " in front of what the friend typed', () => {
@@ -171,6 +171,8 @@ describe('the old door to Suggest', () => {
 
 describe('Ideas waiting, through the whole app', () => {
   it('opens the Organiser with the Ideas section already open, and the idea is there', async () => {
+    // Pinned before the trip: once the real clock passes startDate and nobody owes a booking, the tab bar drops To do (rule from 3f3e42f).
+    vi.useFakeTimers({ toFake: ['Date'] }).setSystemTime(new Date('2026-12-01T08:00:00Z'));
     localStorage.setItem('tp:me', 'Brittany');
     for (const p of PEOPLE) localStorage.setItem(`tp:resp:${p}`, JSON.stringify(submittedResp(p)));
     localStorage.setItem('tp:reveal-seen', `${RELEASE!.days}:${RELEASE!.items.join(',')}`);
