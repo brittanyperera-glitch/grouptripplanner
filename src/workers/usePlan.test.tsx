@@ -130,12 +130,33 @@ describe('useGroupResult', () => {
     expect(reqs(FakeWorker.all[0])).toEqual([1]);
   });
 
-  it('a request the worker could not compute falls back to the main thread at once', () => {
+  it('a request the worker could not compute stops loading at once, without rerunning it on the main thread', () => {
     (globalThis as { Worker?: unknown }).Worker = FakeWorker;
-    const a = state(['sigiriya']);
-    const { result } = renderHook(() => useGroupResult(a, items, L, null));
+    const { result } = renderHook(() => useGroupResult(state(['sigiriya']), items, L, null));
     act(() => FakeWorker.all[0].fail(1));
-    expect(result.current).toEqual({ data: groupResult(a, items, L), loading: false });
+    expect(result.current).toEqual({ data: null, loading: false });
+  });
+
+  it('a request the main thread answered after the wait is cancelled in the worker too', () => {
+    vi.useFakeTimers();
+    (globalThis as { Worker?: unknown }).Worker = FakeWorker;
+    renderHook(() => useGroupResult(state(['sigiriya']), items, L, null));
+    act(() => { vi.advanceTimersByTime(1500); });
+    expect(FakeWorker.all[0].sent).toContainEqual({ id: 1, cancel: true });
+  });
+
+  it('a failed new request does not show the old result as current', () => {
+    vi.useFakeTimers();
+    (globalThis as { Worker?: unknown }).Worker = FakeWorker;
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const a = state(['sigiriya']);
+    const broken = { ...state(['galle']), responses: null } as unknown as AppState;
+    const { result, rerender } = renderHook(({ s }) => useGroupResult(s, items, L, null), { initialProps: { s: a } });
+    act(() => FakeWorker.all[0].reply(1, groupResult(a, items, L)));
+    rerender({ s: broken });
+    act(() => { vi.advanceTimersByTime(1500); });
+    expect(result.current).toEqual({ data: null, loading: false });
+    spy.mockRestore();
   });
 
   it('stops loading when the computation throws on the main thread too', () => {

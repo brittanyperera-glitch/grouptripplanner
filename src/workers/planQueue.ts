@@ -4,8 +4,8 @@ import type { PlanRequest } from './usePlan';
 export type PlanMessage = PlanRequest | { id: number; cancel: true };
 
 /**
- * The worker's inbox. Requests wait one tick, so a cancel sent right behind them is seen first and the
- * abandoned work is skipped instead of computed. A computation that throws answers with the error, so the
+ * The worker's inbox. Requests wait one tick, so a cancel that arrives before their turn (a screen that left, or a
+ * request the page already answered itself) is seen first and the work is skipped. A later cancel finds it done. A computation that throws answers with the error, so the
  * page can fall back at once instead of waiting.
  */
 export function planQueue(post: (m: unknown) => void, compute: (req: PlanRequest) => unknown) {

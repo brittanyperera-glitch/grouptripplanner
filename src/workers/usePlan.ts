@@ -49,8 +49,8 @@ function planWorker(): Worker | null {
     w.onmessage = (e: MessageEvent<{ id: number; result?: unknown; error?: string }>) => {
       const jobKey = byId.get(e.data.id);
       if (jobKey === undefined) return;
-      if (e.data.error === undefined) settle(jobKey, { ok: true, data: e.data.result });
-      else jobs.get(jobKey)?.fallback();
+      // The computation is deterministic, so one the worker threw on would throw here too: report it, don't rerun it.
+      settle(jobKey, e.data.error === undefined ? { ok: true, data: e.data.result } : { ok: false });
     };
     // A worker that fails to load or crashes stays dead: everything waiting, and everything after, runs on the main thread.
     w.onerror = () => {
@@ -75,15 +75,19 @@ function ask(kind: PlanRequest['kind'], key: string, payload: unknown, run: () =
   if (!job) {
     const id = ++nextId;
     const made: Job = { id, listeners: new Set(), timer: null, fallback: () => compute(jobKey, run) };
+    // Answered on the main thread after the wait: tell the worker so it skips the request if it has not reached it yet.
+    const late = () => { shared?.postMessage({ id, cancel: true }); made.fallback(); };
     job = made;
     jobs.set(jobKey, made);
     byId.set(id, jobKey);
     made.listeners.add(listener);
     const w = planWorker();
+    let posted = false;
     if (w) {
-      w.postMessage({ id, kind, payload });
-      made.timer = setTimeout(made.fallback, FALLBACK_MS);
-    } else {
+      made.timer = setTimeout(late, FALLBACK_MS);
+      try { w.postMessage({ id, kind, payload }); posted = true; } catch { /* not cloneable: answered below */ }
+    }
+    if (!posted) {
       made.fallback();
       return () => {};
     }
@@ -106,12 +110,13 @@ function useCompute<T, P>(kind: PlanRequest['kind'], payload: P | null, sync: (p
   const key = useMemo(() => JSON.stringify(payload), [payload]);
   const hasWorker = typeof Worker !== 'undefined';
   const syncData = useMemo(() => (hasWorker || payload === null ? null : sync(payload)), [key, hasWorker]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [done, setDone] = useState<{ key: string; data: T | null; failed?: boolean } | null>(null);
+  const [done, setDone] = useState<{ key: string; data: T | null } | null>(null);
 
   useEffect(() => {
     if (!hasWorker || payload === null) return;
     // A failed computation keeps the last good data on screen and stops loading rather than spinning forever.
-    return ask(kind, key, payload, () => sync(payload), a => setDone(d => (a.ok ? { key, data: a.data as T } : { key, data: d?.data ?? null, failed: true })));
+    // A failed computation stops loading with no data, rather than showing an older result as if it were this one.
+    return ask(kind, key, payload, () => sync(payload), a => setDone({ key, data: a.ok ? (a.data as T) : null }));
   }, [key, hasWorker]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (payload === null) return { data: null, loading: false };
