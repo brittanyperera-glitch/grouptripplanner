@@ -87,10 +87,11 @@ for (const [w, h, route] of [[390, 844, 'south'], [390, 667, 'south'], [1280, 80
 
     const done = dlg.getByRole('region', { name: 'Mission complete' });
     await expect(done.getByText('MISSION COMPLETE')).toBeVisible();
-    await expect(done.getByRole('img', { name: / selfie$/ })).toHaveCount(5);
-    // All five on screen once the stagger has played, not just in the DOM.
+    // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member.
+    await expect(done.getByRole('img', { name: / selfie$/ })).toHaveCount(6);
+    // All six on screen once the stagger has played, not just in the DOM.
     await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.rv-crew figure')].map(f => getComputedStyle(f).opacity)), { timeout: 4000 })
-      .toEqual(['1', '1', '1', '1', '1']);
+      .toEqual(['1', '1', '1', '1', '1', '1']);
     if (big && SHOTS) { await page.waitForTimeout(400); await page.screenshot({ path: `${SHOTS}/5-mission-complete.png` }); }
     const crew = await page.evaluate(() => [...document.querySelectorAll('.rv-crew figure')].map(f => f.getBoundingClientRect().right));
     expect(Math.max(...crew)).toBeLessThanOrEqual(w);

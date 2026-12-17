@@ -436,8 +436,10 @@ function Flow({ me, say, onStartOver }: { me: Player; say: Say; onStartOver(): v
     .sort((a, b) => Number(b.id === undone) - Number(a.id === undone) || AREAS.indexOf(a.area) - AREAS.indexOf(b.area));
   // Only the five trip members are in the group: a guest is never locked out by the seeded crew.
   const statsOpen = !isGuest(me) && allSubmitted(state.responses);
-  // Ratings lock once the five and I have submitted; a late joiner (Robbie) locks only himself.
-  const locked = (PEOPLE as readonly string[]).includes(me) && draft.submitted && allSubmitted(state.responses, { name: me, submitted: true });
+  // Ratings lock once the five and I have submitted. A late joiner (Robbie) never votes: once the five have, he goes
+  // straight to the tabs, since ratings from him would count for nothing (results use FOUNDERS).
+  const lateJoiner = !(FOUNDERS as readonly string[]).includes(me);
+  const locked = (PEOPLE as readonly string[]).includes(me) && (draft.submitted || lateJoiner) && allSubmitted(state.responses, { name: me, submitted: true });
   const shown: Step = locked ? 'tabs' : step;
   const awardList = useMemo(() => (group && awardsOpen(group, state) ? groupAwards(state, items, GENRES, awardForks(group)) : []), [group, state, items]);
   const awardsUnseen = awardList.length > 0 && awardsSeen !== awardsKey(awardList);

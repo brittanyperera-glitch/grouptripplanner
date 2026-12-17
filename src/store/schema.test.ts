@@ -48,6 +48,8 @@ describe('supabase/schema.sql', () => {
     // Changed deliberately (Brittany 2026-12-16): Robbie joined as a sixth member.
     expect(sql.match(/check \(name in \('Brittany','Alex','Antek','Lazza','Saulie','Robbie'\)\)/g)).toHaveLength(7);
     expect(sql).not.toMatch(/'Saulie'\)/);
+    // travellers is written as name = any (array[...]), which the line above misses.
+    expect(sql).not.toMatch(/'Saulie'\]/);
     expect(sql).toMatch(/flex boolean not null default false/);
     // Changed deliberately (Brittany 2026-10-17): row events deliver nothing under the trip lock (supabase.ts syncs on a broadcast ping), so the publication block was dead config and is gone.
     expect(sql).not.toMatch(/alter publication/);
