@@ -79,7 +79,9 @@ test('the guest demo starts at Days, then after rating opens on the sample trip 
   // Real content, not just the empty tabpanel wrapper: D11 wants the board to work for a guest.
   await expect(page.getByText('Your files')).toBeVisible();
   await expect(page.getByText(/^Agent Aunty · Level \d/)).toBeVisible();
-  await expect(page.getByRole('button', { name: /Stays/ })).toBeVisible();
+  // Changed deliberately (Brittany 2026-12-16): To do now lists stays inline too, so name the Stays card itself, and the checklists show.
+  await expect(page.getByRole('button', { name: /^Stays/ })).toBeVisible();
+  for (const list of ['Bookings', 'Stays', 'General']) await expect(page.getByRole('region', { name: list })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Me' }).click();
   await expect(page.getByRole('button', { name: 'Leave the demo' })).toBeVisible();
