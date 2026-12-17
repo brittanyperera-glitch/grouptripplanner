@@ -38,3 +38,9 @@
 .bg-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .bg-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; font-size: 14px; }
 @keyframes bg-stamp { from { transform: scale(1.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* Lock card (Brittany 2026-12-17): shown once all nine are written; a locked card keeps ticking but not editing. */
+button.bg-lockbtn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; }
+.bg-lockask { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 600; }
+.bg-lockask-row { display: flex; align-items: center; gap: 12px; }
+button.bg-lockyes { flex: none; min-height: 48px; }
+.bg-locked { align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--teal-deep); color: var(--white); font-size: 14px; font-weight: 700; }
